@@ -923,6 +923,7 @@ object LiquidGlassTune {
         if (gen != lastGen) {
             lastGen = gen
             values.clear()
+            colors.clear()
             generation.value++
         }
     }
@@ -1039,11 +1040,17 @@ object LiquidGlassTune {
                 else -> 1f
             }
 
+    private val colors = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private const val NO_COLOR = Long.MIN_VALUE
+
     @JvmStatic
     fun color(name: String, default: Int): Int {
         val tuned =
-            SystemProperties.get("debug.lg.$name").removePrefix("0x").removePrefix("#")
-                .toLongOrNull(16)?.toInt() ?: default
+            colors.getOrPut(name) {
+                    SystemProperties.get("debug.lg.$name").removePrefix("0x").removePrefix("#")
+                        .toLongOrNull(16) ?: NO_COLOR
+                }
+                .let { if (it == NO_COLOR) default else it.toInt() }
         return when (name) {
             "surface" ->
                 axTinted(
