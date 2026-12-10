@@ -1229,8 +1229,9 @@ public final class DisplayCutout {
         if (TextUtils.isEmpty(spec) && waterfallInsets.equals(Insets.NONE)) {
             return NULL_PAIR;
         }
-        int disableRoundedCorner =
-            SystemProperties.getInt("vendor.display.disable_rounded_corner", 0);
+        // Set by TARGET_DISABLE_QTI_HOOKS on SoCs without QTI services/props
+        int disableRoundedCorner = SystemProperties.getBoolean("ro.aospa.disable_qti_hooks", false)
+                ? 0 : SystemProperties.getInt("vendor.display.disable_rounded_corner", 0);
         if (disableRoundedCorner == 1) {
             return NULL_PAIR;
         }

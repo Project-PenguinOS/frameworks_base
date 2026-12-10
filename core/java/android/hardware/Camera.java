@@ -289,7 +289,9 @@ public class Camera {
      */
     public static boolean shouldExposeAuxCamera() {
         String packageName = ActivityThread.currentOpPackageName();
-        if (packageName == null) {
+        // ro.aospa.disable_qti_hooks: no QTI camera props on this SoC, expose all cameras
+        if (packageName == null
+                || SystemProperties.getBoolean("ro.aospa.disable_qti_hooks", false)) {
             return true;
         }
         /* Force to expose only two cameras

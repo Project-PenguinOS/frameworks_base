@@ -108,6 +108,9 @@ public class BoostFramework {
 /** @hide */
 // QTI_END: 2018-02-20: Performance: BoostFramework: To Enhance performance.
     private static boolean sIsLoaded = false;
+    // Set by TARGET_DISABLE_QTI_HOOKS on SoCs without QTI services/props
+    private static final boolean DISABLE_QTI_HOOKS =
+            SystemProperties.getBoolean("ro.aospa.disable_qti_hooks", false);
     private static Class<?> sPerfClass = null;
     private static Method sAcquireFunc = null;
     private static Method sPerfHintFunc = null;
@@ -359,7 +362,7 @@ public class BoostFramework {
 // QTI_BEGIN: 2018-02-20: Performance: BoostFramework: To Enhance performance.
         synchronized(BoostFramework.class) {
 // QTI_END: 2018-02-20: Performance: BoostFramework: To Enhance performance.
-            if (sIsLoaded == false) {
+            if (sIsLoaded == false && !DISABLE_QTI_HOOKS) {
 // QTI_BEGIN: 2018-02-20: Performance: BoostFramework: To Enhance performance.
                 try {
 // QTI_END: 2018-02-20: Performance: BoostFramework: To Enhance performance.
