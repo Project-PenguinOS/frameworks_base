@@ -123,8 +123,11 @@ public class ScreenDecorations implements
             SystemProperties.getBoolean("debug.screenshot_rounded_corners", false);
 // QTI_BEGIN: 2020-03-12: Display: SystemUI: Add support to enable RC & NOTCH dynamically.
 
-    private static int mDisableRoundedCorner =
-            SystemProperties.getInt("vendor.display.disable_rounded_corner", 0);
+    // Set by TARGET_DISABLE_QTI_HOOKS on SoCs without QTI services/props
+    private static final boolean DISABLE_QTI_HOOKS =
+            SystemProperties.getBoolean("ro.aospa.disable_qti_hooks", false);
+    private static int mDisableRoundedCorner = DISABLE_QTI_HOOKS ? 0
+            : SystemProperties.getInt("vendor.display.disable_rounded_corner", 0);
 
 // QTI_END: 2020-03-12: Display: SystemUI: Add support to enable RC & NOTCH dynamically.
     private static final boolean sToolkitSetFrameRateReadOnly =

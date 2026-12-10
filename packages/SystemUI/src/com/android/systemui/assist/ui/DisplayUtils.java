@@ -28,6 +28,10 @@ import com.android.systemui.res.R;
  * Utility class for determining screen and corner dimensions.
  */
 public class DisplayUtils {
+    // Set by TARGET_DISABLE_QTI_HOOKS on SoCs without QTI services/props
+    private static final boolean DISABLE_QTI_HOOKS =
+            SystemProperties.getBoolean("ro.aospa.disable_qti_hooks", false);
+
     /**
      * Converts given distance from dp to pixels.
      */
@@ -112,8 +116,8 @@ public class DisplayUtils {
 
     private static int getCornerRadiusDefault(Context context) {
         int radius = 0;
-        int disableRoundedCorner = SystemProperties.getInt("vendor.display.disable_rounded_corner",
-                0);
+        int disableRoundedCorner = DISABLE_QTI_HOOKS ? 0
+                : SystemProperties.getInt("vendor.display.disable_rounded_corner", 0);
         if (disableRoundedCorner == 1) {
            return radius;
         }
