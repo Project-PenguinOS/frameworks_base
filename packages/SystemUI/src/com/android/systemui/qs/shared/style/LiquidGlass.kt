@@ -590,7 +590,7 @@ object LiquidGlass {
         val w = kotlin.math.ceil(bounds.width()).toInt()
         val h = kotlin.math.ceil(bounds.height()).toInt()
         if (w <= 0 || h <= 0) return
-        val key = GlowKey(w, h, shape, strength, density, LiquidGlassTune.tag)
+        val key = GlowKey(w, h, shape, strength, density, LiquidGlassTune.generation.value)
         val glow =
             glowCache.get(key)
                 ?: renderGlow(path(), bounds, w, h, density, strength).also { glowCache.put(key, it) }
@@ -603,7 +603,8 @@ object LiquidGlass {
         val shape: Int,
         val strength: Float,
         val density: Float,
-        val tune: String,
+        // The user's Highlight setting scales the glow without changing the tuning tag.
+        val tune: Int,
     )
 
     private val glowCache =
@@ -700,7 +701,7 @@ object LiquidGlass {
         val r = if (w < left + right) w - l else right.toFloat()
         val t = if (h < top + bottom) h * top / (top + bottom) else top.toFloat()
         val b = if (h < top + bottom) h - t else bottom.toFloat()
-        val shaderKey = GradientKey(w.roundToInt(), h.roundToInt(), strength, LiquidGlassTune.tag)
+        val shaderKey = GradientKey(w.roundToInt(), h.roundToInt(), strength, LiquidGlassTune.generation.value)
         val shader =
             glowShaders.get(shaderKey)
                 ?: run {
@@ -799,7 +800,7 @@ object LiquidGlass {
         val width: Int,
         val height: Int,
         val strength: Float,
-        val tune: String,
+        val tune: Int,
     )
 
     private val GLOW_STOPS = floatArrayOf(0f, 0.3f, 0.5f, 0.7f, 1f)
@@ -888,7 +889,7 @@ object LiquidGlass {
         rimPaint.strokeWidth = width
         val rimStrength = LiquidGlassTune.f("view_rim", 0.3f)
         val rimKey =
-            GradientKey(rect.width().roundToInt(), rect.height().roundToInt(), rimStrength, LiquidGlassTune.tag)
+            GradientKey(rect.width().roundToInt(), rect.height().roundToInt(), rimStrength, LiquidGlassTune.generation.value)
         val rim =
             rimShaders.get(rimKey)
                 ?: rimShader(0f, 0f, rimKey.width.toFloat(), rimKey.height.toFloat(), rimStrength)
