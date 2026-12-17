@@ -146,6 +146,7 @@ import android.os.PowerManager;
 import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.os.SystemClock;
+import android.os.SystemProperties;
 import android.os.Trace;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -207,6 +208,9 @@ import vendor.qti.hardware.servicetracker.V1_2.IServicetracker;
 // - All other little things to other files.
 public class ActivityTaskSupervisor implements RecentTasks.Callbacks {
     private static final String TAG = TAG_WITH_CLASS_NAME ? "ActivityTaskSupervisor" : TAG_ATM;
+    // Set by TARGET_DISABLE_QTI_HOOKS on SoCs without QTI services/props
+    private static final boolean DISABLE_QTI_HOOKS =
+            SystemProperties.getBoolean("ro.aospa.disable_qti_hooks", false);
     private static final String TAG_IDLE = TAG + POSTFIX_IDLE;
     private static final String TAG_PAUSE = TAG + POSTFIX_PAUSE;
     private static final String TAG_RECENTS = TAG + POSTFIX_RECENTS;
@@ -541,6 +545,7 @@ public class ActivityTaskSupervisor implements RecentTasks.Callbacks {
 
 // QTI_BEGIN: 2020-06-27: Core: Passing every activity state change to Servicetracker HAL.
     public IServicetracker getServicetrackerInstance() {
+        if (DISABLE_QTI_HOOKS) return null;
         if (ServiceManager.isDeclared(AIDL_SERVICE)) return null;
         if (mServicetracker == null) {
             try {
