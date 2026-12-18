@@ -2426,6 +2426,11 @@ class Task extends TaskFragment {
             Slog.i(TAG, "Skip adjustForMinimalTaskDimensions for pip task");
             return;
         }
+        if (getWindowingMode() == WINDOWING_MODE_FREEFORM && mDisplayContent != null
+                && mDisplayContent.isDefaultDisplay
+                && mDisplayContent.getConfiguration().smallestScreenWidthDp < 600) {
+            return;
+        }
 
         int minWidth = getMinWidth();
         int minHeight = getMinHeight();

@@ -17,6 +17,7 @@
 package com.android.server.wm;
 
 import static android.app.WindowConfiguration.ROTATION_UNDEFINED;
+import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
 import static android.content.pm.ActivityInfo.SIZE_CHANGES_SUPPORTED_METADATA;
 import static android.content.pm.ActivityInfo.SIZE_CHANGES_SUPPORTED_OVERRIDE;
 import static android.content.pm.ActivityInfo.SIZE_CHANGES_UNSUPPORTED_METADATA;
@@ -194,6 +195,14 @@ class AppCompatSizeCompatModePolicy {
 
     void clearSizeCompatModeIfNeededOnResolveOverrideConfiguration() {
         if (mAppCompatDisplayInsets == null) {
+            return;
+        }
+        if (mAppCompatDisplayInsets.mPenguinFloat != isPenguinFloat()) {
+            clearSizeCompatModeAttributes();
+            clearOverrideConfiguration();
+            return;
+        }
+        if (mAppCompatDisplayInsets.mPenguinFloat) {
             return;
         }
         final AppCompatAspectRatioOverrides aspectRatioOverrides =
@@ -379,7 +388,9 @@ class AppCompatSizeCompatModePolicy {
         }
 
         Configuration overrideConfig = mActivityRecord.getRequestedOverrideConfiguration();
-        final Configuration fullConfig = mActivityRecord.getConfiguration();
+        final Configuration fullConfig = isPenguinFloat()
+                ? mActivityRecord.mDisplayContent.getConfiguration()
+                : mActivityRecord.getConfiguration();
 
         // Ensure the screen related fields are set. It is used to prevent activity relaunch
         // when moving between displays. For screenWidthDp and screenWidthDp, because they
@@ -416,6 +427,9 @@ class AppCompatSizeCompatModePolicy {
         final Task task = mActivityRecord.getTask();
         if (task != null) {
             task.updateCompatAspectRatioIfNeeded(mAppCompatDisplayInsets.mAspectRatio);
+        }
+        if (mAppCompatDisplayInsets.mPenguinFloat) {
+            mActivityRecord.onRequestedOverrideConfigurationChanged(overrideConfig);
         }
     }
 
@@ -460,7 +474,19 @@ class AppCompatSizeCompatModePolicy {
      * @return {@code true} if this activity is declared as non-resizable and fixed orientation or
      *         aspect ratio.
      */
+    boolean isPenguinFloat() {
+        final Task task = mActivityRecord.getTask();
+        final DisplayContent dc = mActivityRecord.mDisplayContent;
+        return task != null && dc != null && dc.isDefaultDisplay
+                && task.getWindowingMode() == WINDOWING_MODE_FREEFORM
+                && dc.getConfiguration().smallestScreenWidthDp < 600
+                && mActivityRecord.isActivityTypeStandardOrUndefined();
+    }
+
     boolean shouldCreateAppCompatDisplayInsets() {
+        if (isPenguinFloat()) {
+            return true;
+        }
         if (mActivityRecord.mAppCompatController.getAspectRatioOverrides()
                 .hasFullscreenOverride()) {
             // If the user has forced the applications aspect ratio to be fullscreen, don't use size

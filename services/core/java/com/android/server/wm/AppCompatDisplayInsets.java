@@ -47,6 +47,7 @@ class AppCompatDisplayInsets {
     private final int mHeight;
     /** Whether the {@link Task} windowingMode represents a floating window*/
     final boolean mIsFloating;
+    final boolean mPenguinFloat;
     /**
      * Whether is letterboxed because of fixed orientation or aspect ratio when
      * the unresizable activity is first shown.
@@ -75,7 +76,9 @@ class AppCompatDisplayInsets {
     AppCompatDisplayInsets(@NonNull DisplayContent display, @NonNull ActivityRecord container,
             @Nullable Rect letterboxedContainerBounds, boolean useOverrideInsets) {
         mOriginalRotation = display.getRotation();
-        mIsFloating = container.getWindowConfiguration().tasksAreFloating();
+        mPenguinFloat = container.mAppCompatController.getSizeCompatModePolicy()
+                .isPenguinFloat();
+        mIsFloating = !mPenguinFloat && container.getWindowConfiguration().tasksAreFloating();
         mOriginalRequestedOrientation = container.getRequestedConfigurationOrientation();
         mInDesktopMode = isInDesktopMode(container.mAtmService.mContext,
                 container.getWindowConfiguration().getWindowingMode());
@@ -97,7 +100,8 @@ class AppCompatDisplayInsets {
 
         final Task task = container.getTask();
 
-        mIsInFixedOrientationOrAspectRatioLetterbox = letterboxedContainerBounds != null;
+        mIsInFixedOrientationOrAspectRatioLetterbox = !mPenguinFloat
+                && letterboxedContainerBounds != null;
 
         // Store the bounds of the Task for the non-resizable activity to use in size compat
         // mode so that the activity will not be resized regardless the windowing mode it is
@@ -105,7 +109,8 @@ class AppCompatDisplayInsets {
         // When an activity needs to be letterboxed because of fixed orientation or aspect
         // ratio, use resolved bounds instead of task bounds since the activity will be
         // displayed within these even if it is in size compat mode.
-        final Rect filledContainerBounds = mIsInFixedOrientationOrAspectRatioLetterbox
+        final Rect filledContainerBounds = mPenguinFloat ? display.getBounds()
+                : mIsInFixedOrientationOrAspectRatioLetterbox
                 ? letterboxedContainerBounds
                 : task != null ? task.getBounds() : display.getBounds();
         final boolean useActivityRotation = container.hasFixedRotationTransform()
