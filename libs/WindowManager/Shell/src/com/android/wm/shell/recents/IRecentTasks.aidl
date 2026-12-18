@@ -58,4 +58,9 @@ interface IRecentTasks {
     oneway void startRecentsTransition(in PendingIntent intent, in Intent fillIn, in Bundle options,
                     in @nullable WindowContainerTransaction wct, IApplicationThread appThread,
                     IRecentsAnimationRunner listener) = 5;
+
+    /**
+     * Hides or shows floating windows while a swiped app is held over a drop target.
+     */
+    oneway void setFloatingTasksHidden(boolean hidden) = 6;
 }

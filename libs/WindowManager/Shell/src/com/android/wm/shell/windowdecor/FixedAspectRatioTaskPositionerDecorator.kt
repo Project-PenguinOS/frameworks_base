@@ -33,9 +33,10 @@ import kotlin.math.abs
  * [AbstractTaskPositionerDecorator] implementation for validating the coordinates associated with a
  * drag action, to maintain a fixed aspect ratio before being used by the task positioner.
  */
-class FixedAspectRatioTaskPositionerDecorator(
+class FixedAspectRatioTaskPositionerDecorator @JvmOverloads constructor(
     private val windowDecoration: WindowDecorationWrapper,
     decoratedTaskPositioner: TaskPositioner,
+    private val alwaysFixed: Boolean = false,
 ) : AbstractTaskPositionerDecorator(decoratedTaskPositioner) {
 
     private var originalCtrlType = CTRL_TYPE_UNDEFINED
@@ -290,7 +291,8 @@ class FixedAspectRatioTaskPositionerDecorator(
      * handle aspect ratio changes itself so again we do not need to handle it here.
      */
     private fun requiresFixedAspectRatio(): Boolean {
-        return originalCtrlType.isResizing() && !windowDecoration.taskInfo.isResizeable
+        return originalCtrlType.isResizing() &&
+            (alwaysFixed || !windowDecoration.taskInfo.isResizeable)
     }
 
     @VisibleForTesting

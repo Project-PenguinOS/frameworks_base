@@ -1211,6 +1211,10 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
                             () -> cancel("task #" + taskInfo.taskId + " is bubble") /* action */);
                     return;
                 }
+                if (taskInfo != null && taskInfo.isFreeform()
+                        && taskInfo.configuration.windowConfiguration.isAlwaysOnTop()) {
+                    continue;
+                }
                 if (taskInfo != null
                         && taskInfo.configuration.windowConfiguration.isAlwaysOnTop()) {
                     ProtoLog.v(ShellProtoLogGroup.WM_SHELL_RECENTS_TRANSITION,

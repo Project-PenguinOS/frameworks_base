@@ -17,6 +17,7 @@
 package com.android.wm.shell.startingsurface.phone;
 
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
+import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
 import static android.window.StartingWindowInfo.STARTING_WINDOW_TYPE_LEGACY_SPLASH_SCREEN;
 import static android.window.StartingWindowInfo.STARTING_WINDOW_TYPE_NONE;
 import static android.window.StartingWindowInfo.STARTING_WINDOW_TYPE_SNAPSHOT;
@@ -78,6 +79,10 @@ public class PhoneStartingWindowTypeAlgorithm implements StartingWindowTypeAlgor
 
         if (windowlessSurface) {
             return STARTING_WINDOW_TYPE_WINDOWLESS;
+        }
+        if (windowInfo.taskInfo.getWindowingMode() == WINDOWING_MODE_FREEFORM
+                && processRunning && activityCreated && !newTask) {
+            return STARTING_WINDOW_TYPE_NONE;
         }
         if (!topIsHome) {
             if (!processRunning || newTask || (taskSwitch && !activityCreated)) {

@@ -116,6 +116,7 @@ public class RecentTasksController implements TaskStackListenerCallback,
     private final DesktopModeCompatPolicy mDesktopModeCompatPolicy;
     private RecentsTransitionHandler mTransitionHandler = null;
     private IRecentTasksListener mListener;
+    private java.util.function.Consumer<Boolean> mFloatingTasksHider;
     private final boolean mPcFeatureEnabled;
 
     // Mapping of split task ids, mappings are symmetrical (ie. if t1 is the taskid of a task in a
@@ -514,6 +515,10 @@ public class RecentTasksController implements TaskStackListenerCallback,
     @VisibleForTesting
     void unregisterRecentTasksListener() {
         mListener = null;
+    }
+
+    public void setFloatingTasksHider(java.util.function.Consumer<Boolean> hider) {
+        mFloatingTasksHider = hider;
     }
 
     @VisibleForTesting
@@ -1166,6 +1171,16 @@ public class RecentTasksController implements TaskStackListenerCallback,
             executeRemoteCallWithTaskPermission(mController, "startRecentsTransition",
                     (controller) -> controller.mTransitionHandler.startRecentsTransition(
                             intent, fillIn, options, wct, appThread, listener));
+        }
+
+        @Override
+        public void setFloatingTasksHidden(boolean hidden) {
+            executeRemoteCallWithTaskPermission(mController, "setFloatingTasksHidden",
+                    (controller) -> {
+                        if (controller.mFloatingTasksHider != null) {
+                            controller.mFloatingTasksHider.accept(hidden);
+                        }
+                    });
         }
     }
 }

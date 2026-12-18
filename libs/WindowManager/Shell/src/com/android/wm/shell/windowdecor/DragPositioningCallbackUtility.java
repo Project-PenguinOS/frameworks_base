@@ -41,6 +41,8 @@ import android.annotation.Nullable;
 import android.graphics.PointF;
 import android.graphics.Rect;
 import android.util.DisplayMetrics;
+
+import com.android.wm.shell.common.DisplayLayout;
 import android.view.MotionEvent;
 import android.view.SurfaceControl;
 import android.window.DesktopModeFlags;
@@ -334,8 +336,21 @@ public class DragPositioningCallbackUtility {
         };
     }
 
+    private static float getPhoneFloatMin(DisplayController displayController,
+            WindowDecorationWrapper windowDecoration, boolean width) {
+        final DisplayLayout layout = displayController.getDisplayLayout(
+                windowDecoration.getTaskInfo().displayId);
+        if (layout == null || !windowDecoration.getTaskInfo().isFreeform()) return -1;
+        final float shortSideDp = Math.min(layout.width(), layout.height())
+                / (layout.densityDpi() * DisplayMetrics.DENSITY_DEFAULT_SCALE);
+        if (shortSideDp >= 600) return -1;
+        return (width ? layout.width() : layout.height()) * 0.26f;
+    }
+
     private static float getMinWidth(DisplayController displayController,
             WindowDecorationWrapper windowDecoration, boolean canEnterDesktopMode) {
+        final float phoneMin = getPhoneFloatMin(displayController, windowDecoration, true);
+        if (phoneMin > 0) return phoneMin;
         if (!Flags.respectSystemDefaultMinSize()) {
             return windowDecoration.getTaskInfo().minWidth < 0
                     ? getDefaultMinWidth(displayController, windowDecoration, canEnterDesktopMode)
@@ -350,6 +365,8 @@ public class DragPositioningCallbackUtility {
 
     private static float getMinHeight(DisplayController displayController,
             WindowDecorationWrapper windowDecoration, boolean canEnterDesktopMode) {
+        final float phoneMin = getPhoneFloatMin(displayController, windowDecoration, false);
+        if (phoneMin > 0) return phoneMin;
         if (!Flags.respectSystemDefaultMinSize()) {
             return windowDecoration.getTaskInfo().minHeight < 0
                     ? getDefaultMinHeight(displayController, windowDecoration, canEnterDesktopMode)

@@ -224,6 +224,7 @@ import com.android.wm.shell.unfold.qualifier.UnfoldShellTransition;
 import com.android.wm.shell.unfold.qualifier.UnfoldTransition;
 import com.android.wm.shell.windowdecor.CaptionWindowDecorViewModel;
 import com.android.wm.shell.windowdecor.DesktopModeWindowDecorViewModel;
+import com.android.wm.shell.windowdecor.PenguinFloatDecorViewModel;
 import com.android.wm.shell.windowdecor.FluidTaskResizer;
 import com.android.wm.shell.windowdecor.MultiDisplayTaskMover;
 import com.android.wm.shell.windowdecor.VeiledTaskResizer;
@@ -302,9 +303,35 @@ public abstract class WMShellModule {
             Optional<DesktopModeWindowDecorViewModel> desktopModeWindowDecorViewModel,
             DesktopState desktopState,
             DesktopConfig desktopConfig,
-            InteractionJankMonitor interactionJankMonitor) {
+            InteractionJankMonitor interactionJankMonitor,
+            Optional<RecentTasksController> recentTasksController) {
         if (desktopModeWindowDecorViewModel.isPresent()) {
-            return desktopModeWindowDecorViewModel.get();
+            if (!desktopState.isFreeformEnabled()) {
+                return desktopModeWindowDecorViewModel.get();
+            }
+            final CaptionWindowDecorViewModel floating = new CaptionWindowDecorViewModel(
+                    context,
+                    mainHandler,
+                    mainExecutor,
+                    bgExecutor,
+                    mainChoreographer,
+                    windowManager,
+                    shellInit,
+                    taskOrganizer,
+                    displayController,
+                    rootTaskDisplayAreaOrganizer,
+                    syncQueue,
+                    transitions,
+                    focusTransitionObserver,
+                    windowDecorViewHostSupplier,
+                    desktopState,
+                    desktopConfig,
+                    interactionJankMonitor);
+            floating.setPenguinFloat();
+            recentTasksController.ifPresent(
+                    r -> r.setFloatingTasksHider(floating::setFloatTasksHidden));
+            return new PenguinFloatDecorViewModel(desktopModeWindowDecorViewModel.get(),
+                    floating, desktopState);
         }
         return new CaptionWindowDecorViewModel(
                 context,

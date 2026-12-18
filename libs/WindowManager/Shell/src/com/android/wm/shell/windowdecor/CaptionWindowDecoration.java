@@ -53,6 +53,10 @@ import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowManagerGlobal;
+import android.view.SurfaceControlViewHost;
+import android.view.WindowlessWindowManager;
+import android.graphics.PixelFormat;
+import android.widget.ImageView;
 import android.window.WindowContainerTransaction;
 
 import com.android.internal.policy.ScreenDecorationsUtils;
@@ -102,6 +106,14 @@ public class CaptionWindowDecoration extends WindowDecoration<WindowDecorLinearL
     private final RelayoutResult<WindowDecorLinearLayout> mResult =
             new RelayoutResult<>();
 
+    private boolean mPenguinFloat;
+    private float mFloatAlpha = 1f;
+    private float mFloatShown = 1f;
+    private boolean mFloatFocused;
+    private SurfaceControl mArcSurface;
+    private SurfaceControlViewHost mArcHost;
+    private SurfaceControl mArcParent;
+
     CaptionWindowDecoration(
             Context context,
             @NonNull Context userContext,
@@ -135,6 +147,31 @@ public class CaptionWindowDecoration extends WindowDecoration<WindowDecorLinearL
 
     void setDragPositioningCallback(DragPositioningCallback dragPositioningCallback) {
         mDragPositioningCallback = dragPositioningCallback;
+    }
+
+    void setPenguinFloat(boolean penguinFloat) {
+        mPenguinFloat = penguinFloat;
+    }
+
+    float getFloatAlpha() {
+        return mFloatAlpha;
+    }
+
+    void setFloatAlpha(float alpha) {
+        mFloatAlpha = alpha;
+        applyFloatAlpha();
+    }
+
+    void setFloatShown(float shown) {
+        mFloatShown = shown;
+        applyFloatAlpha();
+    }
+
+    private void applyFloatAlpha() {
+        final SurfaceControl leash = getLeash();
+        if (leash == null || !leash.isValid()) return;
+        final SurfaceControl.Transaction t = new SurfaceControl.Transaction();
+        t.setAlpha(leash, mFloatAlpha * mFloatShown).apply();
     }
 
     @NonNull
@@ -292,8 +329,26 @@ public class CaptionWindowDecoration extends WindowDecoration<WindowDecorLinearL
                 mDisplayController, hasGlobalFocus,
                 globalExclusionRegion, mDesktopConfig.shouldSetBackground(taskInfo),
                 inSyncWithTransition);
+        if (mPenguinFloat) {
+            mFloatFocused = hasGlobalFocus;
+            mRelayoutParams.mIsInsetSource = false;
+            mRelayoutParams.mBorderSettingsId = R.style.PenguinFloatBorder;
+            mRelayoutParams.mLayoutResId = R.layout.penguin_float_decor;
+            mRelayoutParams.mCaptionHeightCalculator = (ctx, display) -> loadDimensionPixelSize(
+                    ctx.getResources(), R.dimen.penguin_float_caption_height);
+            mRelayoutParams.mOccludingElementsCalculator = () -> List.of();
+            mRelayoutParams.mShadowRadiusId = R.dimen.penguin_float_shadow_radius;
+            mRelayoutParams.mCornerRadiusId = R.dimen.penguin_float_corner_radius;
+        }
 
         relayout(mRelayoutParams, startT, finishT, wct, oldRootView, getLeash(), mResult);
+        if (mPenguinFloat && getLeash() != null) {
+            startT.setAlpha(getLeash(), mFloatAlpha * mFloatShown);
+            finishT.setAlpha(getLeash(), mFloatAlpha * mFloatShown);
+            if (mResult.mRootView != null) {
+                updateCornerArc(startT);
+            }
+        }
         // After this line, mTaskInfo is up-to-date and should be used instead of taskInfo
 
         mBgExecutor.execute(() -> mTaskOrganizer.applyTransaction(wct));
@@ -390,6 +445,12 @@ public class CaptionWindowDecoration extends WindowDecoration<WindowDecorLinearL
     private void setupRootView() {
         final View caption = mResult.mRootView.findViewById(R.id.caption);
         caption.setOnTouchListener(mOnCaptionTouchListener);
+        if (mPenguinFloat) {
+            final View menu = caption.findViewById(R.id.float_menu_button);
+            menu.setOnClickListener(mOnCaptionButtonClickListener);
+            menu.setOnTouchListener(mOnCaptionTouchListener);
+            return;
+        }
         final View close = caption.findViewById(R.id.close_window);
         close.setOnClickListener(mOnCaptionButtonClickListener);
         final View back = caption.findViewById(R.id.back_button);
@@ -403,6 +464,7 @@ public class CaptionWindowDecoration extends WindowDecoration<WindowDecorLinearL
     private void bindData(View rootView, RunningTaskInfo taskInfo) {
         // Set up the tint first so that the drawable can be stylized when loaded.
         setupCaptionColor(taskInfo);
+        if (mPenguinFloat) return;
 
         final boolean isFullscreen =
                 taskInfo.getWindowingMode() == WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
@@ -435,6 +497,17 @@ public class CaptionWindowDecoration extends WindowDecoration<WindowDecorLinearL
                         : R.color.decor_button_dark_color;
         final ColorStateList buttonTintColor =
                 caption.getResources().getColorStateList(buttonTintColorRes, null /* theme */);
+
+        if (mPenguinFloat) {
+            final boolean dark = Color.alpha(captionColor) < 0x80
+                    || Color.valueOf(captionColor).luminance() < 0.5;
+            captionDrawable.setColor(Color.TRANSPARENT);
+            final ImageView menu = caption.findViewById(R.id.float_menu_button);
+            menu.setImageResource(mFloatFocused
+                    ? R.drawable.penguin_float_dots : R.drawable.penguin_float_dots_hollow);
+            menu.setImageTintList(ColorStateList.valueOf(dark ? Color.WHITE : 0xFF1C1C1E));
+            return;
+        }
 
         final View back = caption.findViewById(R.id.back_button);
         back.setBackgroundTintList(buttonTintColor);
@@ -484,14 +557,63 @@ public class CaptionWindowDecoration extends WindowDecoration<WindowDecorLinearL
         return mDragResizeListener != null && mDragResizeListener.shouldHandleEvent(e, offset);
     }
 
+    private void updateCornerArc(SurfaceControl.Transaction t) {
+        if (mDecorationContainerSurface == null) return;
+        final int size = loadDimensionPixelSize(mContext.getResources(),
+                R.dimen.penguin_float_arc_size);
+        if (mArcHost == null || mArcParent != mDecorationContainerSurface) {
+            releaseCornerArc();
+            mArcSurface = mSurfaceControlBuilderSupplier.get()
+                    .setName("PenguinFloatArc of Task=" + mTaskInfo.taskId)
+                    .setContainerLayer()
+                    .setParent(mDecorationContainerSurface)
+                    .setCallsite("CaptionWindowDecoration.updateCornerArc")
+                    .build();
+            final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(size, size,
+                    WindowManager.LayoutParams.TYPE_APPLICATION,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                    PixelFormat.TRANSPARENT);
+            lp.setTitle("PenguinFloatArc of Task=" + mTaskInfo.taskId);
+            lp.setTrustedOverlay();
+            final WindowlessWindowManager wwm = new WindowlessWindowManager(
+                    mTaskInfo.configuration, mArcSurface, null);
+            mArcHost = mSurfaceControlViewHostFactory.create(mContext, mDisplay, wwm);
+            final ImageView arc = new ImageView(mContext);
+            arc.setImageResource(R.drawable.penguin_float_arc);
+            mArcHost.setView(arc, lp);
+            mArcParent = mDecorationContainerSurface;
+        }
+        t.setPosition(mArcSurface, 0, mResult.mHeight - size)
+                .setLayer(mArcSurface, 100)
+                .show(mArcSurface);
+    }
+
+    private void releaseCornerArc() {
+        if (mArcHost != null) {
+            mArcHost.release();
+            mArcHost = null;
+        }
+        if (mArcSurface != null) {
+            new SurfaceControl.Transaction().remove(mArcSurface).apply();
+            mArcSurface = null;
+        }
+        mArcParent = null;
+    }
+
     @Override
     public void close() {
+        releaseCornerArc();
         closeDragResizeListener();
         super.close();
     }
 
     @Override
     int getCaptionHeight(@WindowingMode int windowingMode) {
+        if (mPenguinFloat) {
+            return loadDimensionPixelSize(mContext.getResources(),
+                    R.dimen.penguin_float_caption_height);
+        }
         return getCaptionHeightCalculator().apply(mContext, mDisplay);
     }
 
