@@ -304,6 +304,9 @@ import vendor.qti.hardware.servicetracker.V1_0.ClientData;
 // QTI_END: 2019-06-24: Core: Inform Servicetracker HAL about Service Lifecycle events
 public final class ActiveServices {
     private static final String TAG = TAG_WITH_CLASS_NAME ? "ActiveServices" : TAG_AM;
+    // Set by TARGET_DISABLE_QTI_HOOKS on SoCs without QTI services/props
+    private static final boolean DISABLE_QTI_HOOKS =
+            SystemProperties.getBoolean("ro.aospa.disable_qti_hooks", false);
     private static final String TAG_MU = TAG + POSTFIX_MU;
     static final String TAG_SERVICE = TAG + POSTFIX_SERVICE;
     private static final String TAG_SERVICE_EXECUTING = TAG + POSTFIX_SERVICE_EXECUTING;
@@ -941,6 +944,7 @@ public final class ActiveServices {
 
 // QTI_BEGIN: 2019-06-24: Core: Inform Servicetracker HAL about Service Lifecycle events
     private boolean getServicetrackerInstance() {
+        if (DISABLE_QTI_HOOKS) return false;
         if (mServicetracker == null ) {
             try {
                 mServicetracker = IServicetracker.getService(false);
@@ -963,7 +967,7 @@ public final class ActiveServices {
     private boolean getAIDLServicetrackerInstance() {
 // QTI_END: 2023-04-06: Core: Add servicetracker AIDl support for service lifecycle event
 
-        if (!mIsAIDLSupported) return false;
+        if (DISABLE_QTI_HOOKS || !mIsAIDLSupported) return false;
 
 // QTI_BEGIN: 2023-04-06: Core: Add servicetracker AIDl support for service lifecycle event
         if (mServicetracker_aidl == null ) {
