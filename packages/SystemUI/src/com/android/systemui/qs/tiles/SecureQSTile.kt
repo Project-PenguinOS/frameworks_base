@@ -30,7 +30,7 @@ import com.android.systemui.qs.tileimpl.QSTileImpl
 import com.android.systemui.qs.QsEventLogger;
 import com.android.systemui.statusbar.policy.KeyguardStateController
 
-abstract class SecureQSTile<TState : QSTile.State> protected constructor(
+abstract class SecureQSTile<TState : QSTile.State?> protected constructor(
     host: QSHost, uiEventLogger: QsEventLogger, backgroundLooper: Looper, mainHandler: Handler,
     falsingManager: FalsingManager, metricsLogger: MetricsLogger, statusBarStateController: StatusBarStateController,
     activityStarter: ActivityStarter, qsLogger: QSLogger,
@@ -43,16 +43,47 @@ abstract class SecureQSTile<TState : QSTile.State> protected constructor(
 
     protected abstract fun handleClick(expandable: Expandable?, keyguardShowing: Boolean)
 
+    protected open fun handleSecondaryClick(expandable: Expandable?, keyguardShowing: Boolean) {
+        handleClick(expandable, keyguardShowing)
+    }
+
+    private fun isKeyguardShowing(): Boolean {
+        if (!keyguardController.isMethodSecure || !keyguardController.isShowing) {
+            return false
+        }
+        return Settings.Secure.getInt(
+            mContext.getContentResolver(),
+            Settings.Secure.QSTILE_REQUIRES_UNLOCKING,
+            1
+        ) == 1
+    }
+
     override fun handleClick(expandable: Expandable?) {
-        val enabled: Boolean = Settings.Secure.getInt(mContext.getContentResolver(),
-            Settings.Secure.QSTILE_REQUIRES_UNLOCKING, 1) == 1
-        handleClick(expandable, keyguardController.isMethodSecure && keyguardController.isShowing && enabled)
+        handleClick(expandable, isKeyguardShowing())
+    }
+
+    override fun handleSecondaryClick(expandable: Expandable?) {
+        handleSecondaryClick(expandable, isKeyguardShowing())
     }
 
     protected fun checkKeyguard(expandable: Expandable?, keyguardShowing: Boolean): Boolean {
         return if (keyguardShowing) {
             mActivityStarter.postQSRunnableDismissingKeyguard {
                 handleClick(expandable, false)
+            }
+            true
+        } else {
+            false
+        }
+    }
+
+    protected fun checkKeyguardForSecondaryClick(
+        expandable: Expandable?,
+        keyguardShowing: Boolean
+    ): Boolean {
+        return if (keyguardShowing) {
+            mActivityStarter.postQSRunnableDismissingKeyguard {
+                handleSecondaryClick(expandable, false)
             }
             true
         } else {
