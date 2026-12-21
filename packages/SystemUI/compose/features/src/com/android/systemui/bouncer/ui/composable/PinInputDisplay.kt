@@ -332,12 +332,12 @@ private fun SimArea(viewModel: PinBouncerViewModel) {
                     findViewById<TextView>(android.R.id.message)?.gravity = Gravity.CENTER
                 }
         } else {
-            unlockDialog?.hide()
+            unlockDialog?.dismiss()
             unlockDialog = null
         }
 
         onDispose {
-            unlockDialog?.hide()
+            unlockDialog?.dismiss()
             unlockDialog = null
         }
     }
@@ -355,12 +355,12 @@ private fun SimArea(viewModel: PinBouncerViewModel) {
                     show()
                 }
         } else {
-            errorDialog?.hide()
+            errorDialog?.dismiss()
             errorDialog = null
         }
 
         onDispose {
-            errorDialog?.hide()
+            errorDialog?.dismiss()
             errorDialog = null
         }
     }
