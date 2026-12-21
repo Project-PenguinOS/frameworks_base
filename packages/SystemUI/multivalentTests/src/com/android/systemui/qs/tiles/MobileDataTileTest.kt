@@ -40,6 +40,7 @@ import com.android.systemui.qs.tiles.impl.cell.domain.interactor.MobileDataTileU
 import com.android.systemui.qs.tiles.impl.cell.domain.model.MobileDataTileModel
 import com.android.systemui.qs.tiles.impl.cell.ui.mapper.MobileDataTileMapper
 import com.android.systemui.res.R
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.testKosmos
 import com.android.systemui.user.data.repository.fakeUserRepository
 import com.google.common.truth.Truth.assertThat
@@ -76,6 +77,7 @@ class MobileDataTileTest : SysuiTestCase() {
     @Mock private lateinit var tileMapper: MobileDataTileMapper
     @Mock private lateinit var userActionInteractor: MobileDataTileUserActionInteractor
     @Mock private lateinit var internetDetailsViewModelFactory: InternetDetailsViewModel.Factory
+    @Mock private lateinit var keyguardStateController: KeyguardStateController
 
     private val userRepository = kosmos.fakeUserRepository
     private lateinit var testableLooper: TestableLooper
@@ -131,6 +133,7 @@ class MobileDataTileTest : SysuiTestCase() {
                 tileMapper,
                 userActionInteractor,
                 internetDetailsViewModelFactory,
+                keyguardStateController,
             )
 
         underTest.initialize()
