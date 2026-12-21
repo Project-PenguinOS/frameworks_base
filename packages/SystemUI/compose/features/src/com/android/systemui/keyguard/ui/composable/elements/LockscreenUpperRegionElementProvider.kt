@@ -539,9 +539,14 @@ constructor(
                     }
                 }
                 scene(NarrowScenes.SmallClock) {
-                    // Like iOS, the notifications under the small clock rest just above the lock icon.
+                    val player = this@LockscreenUpperRegionElementProvider.player
+                    val stackAlignment =
+                        if (player?.playerAtTop == true) Alignment.TopCenter
+                        else Alignment.BottomCenter
+                    // Like iOS, the notifications under the small clock rest just above the lock
+                    // icon unless the player is pinned below the clock.
                     CompositionLocalProvider(
-                        LocalLockscreenStackAlignment provides Alignment.BottomCenter
+                        LocalLockscreenStackAlignment provides stackAlignment
                     ) {
                         val clock: @Composable () -> Unit = {
                             when {
@@ -550,7 +555,6 @@ constructor(
                                 else -> LockscreenElement(Region.Clock.Small)
                             }
                         }
-                        val player = this@LockscreenUpperRegionElementProvider.player
                         if (player != null) {
                             Column(Modifier.fillMaxSize()) {
                                 with(player) {
