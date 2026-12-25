@@ -776,8 +776,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
     private PocketManager mPocketManager;
     private PocketLock mPocketLock;
-    private boolean mPocketLockShowing;
-    private boolean mIsDeviceInPocket;
+    private volatile boolean mPocketLockShowing;
+    private volatile boolean mIsDeviceInPocket;
     private final IPocketCallback mPocketCallback = new IPocketCallback.Stub() {
 
         @Override
@@ -1067,6 +1067,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         @Override
         public void onShowingChanged() {
             mWindowManagerFuncs.onKeyguardShowingAndNotOccludedChanged();
+            if (mPocketLockShowing && !isKeyguardShowing()) {
+                exitPocketLock();
+            }
         }
 
         @Override
@@ -1666,8 +1669,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             case LONG_PRESS_POWER_HIDE_POCKET_LOCK:
                 mPowerKeyHandled = true;
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, "Power - Long-Press - Hide Pocket Lock");
-                hidePocketLock(true);
-                mPocketManager.setListeningExternal(false);
+                exitPocketLock();
                 break;
         }
     }
@@ -4754,18 +4756,15 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
         // Pre-basic policy based on interactive and pocket lock state.
         if (mIsDeviceInPocket && (!interactive || mPocketLockShowing)) {
-            if (keyCode != KeyEvent.KEYCODE_POWER &&
-                keyCode != KeyEvent.KEYCODE_VOLUME_UP &&
-                keyCode != KeyEvent.KEYCODE_VOLUME_DOWN &&
-                keyCode != KeyEvent.KEYCODE_MEDIA_PLAY &&
-                keyCode != KeyEvent.KEYCODE_MEDIA_PAUSE &&
-                keyCode != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE &&
-                keyCode != KeyEvent.KEYCODE_HEADSETHOOK &&
-                keyCode != KeyEvent.KEYCODE_MEDIA_STOP &&
-                keyCode != KeyEvent.KEYCODE_MEDIA_NEXT &&
-                keyCode != KeyEvent.KEYCODE_MEDIA_PREVIOUS &&
-                keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) {
+            if (interactive && !down && keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+                exitPocketLock();
+            } else if (!isKeyAllowedInPocket(keyCode, interactive, isMusicActive())) {
+                if (interactive && down) {
+                    mPocketLock.reveal();
+                }
                 return 0;
+            } else if (isVolumeRockerWake) {
+                isWakeKey = false;
             }
         }
 
@@ -5801,6 +5800,11 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
         mKeyguardDelegate.onStartedGoingToSleep(pmSleepReason);
 
+        if (mPocketLockShowing) {
+            mPocketLock.show(); // Invisible again for the next wake-up.
+        } else if (mIsDeviceInPocket) {
+            showPocketLock(); // Covered while unlocked, so it was refused until now.
+        }
         if (mPocketManager != null) {
             mPocketManager.onInteractiveChanged(false);
         }
@@ -6170,11 +6174,10 @@ public class PhoneWindowManager implements WindowManagerPolicy {
      * @author Carlo Savignano
      */
     private void handleDevicePocketStateChanged() {
-        final boolean interactive = mPowerManager.isInteractive();
         if (mIsDeviceInPocket) {
-            showPocketLock(interactive);
+            showPocketLock();
         } else {
-            hidePocketLock(interactive);
+            hidePocketLock();
         }
     }
 
@@ -6185,9 +6188,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
      * @see this.mPocketCallback;
      * @author Carlo Savignano
      */
-    private void showPocketLock(boolean animate) {
+    private void showPocketLock() {
         if (!mSystemReady || !mSystemBooted || !mKeyguardDrawnOnce
-                || mPocketLock == null || mPocketLockShowing) {
+                || mPocketLock == null || mPocketLockShowing || !isDeviceProvisioned()) {
             return;
         }
 
@@ -6196,10 +6199,10 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         }
 
         if (DEBUG) {
-            Log.d(TAG, "showPocketLock, animate=" + animate);
+            Log.d(TAG, "showPocketLock");
         }
 
-        mPocketLock.show(animate);
+        mPocketLock.show();
         mPocketLockShowing = true;
 
         mPocketManager.setPocketLockVisible(true);
@@ -6212,20 +6215,51 @@ public class PhoneWindowManager implements WindowManagerPolicy {
      * @see this.mPocketCallback;
      * @author Carlo Savignano
      */
-    private void hidePocketLock(boolean animate) {
+    private void hidePocketLock() {
         if (!mSystemReady || !mSystemBooted || !mKeyguardDrawnOnce
                 || mPocketLock == null || !mPocketLockShowing) {
             return;
         }
 
         if (DEBUG) {
-            Log.d(TAG, "hidePocketLock, animate=" + animate);
+            Log.d(TAG, "hidePocketLock");
         }
 
-        mPocketLock.hide(animate);
+        mPocketLock.hide();
         mPocketLockShowing = false;
 
         mPocketManager.setPocketLockVisible(false);
+    }
+
+    /** Drops the pocket lock and stops listening until the next time the screen goes off. */
+    private void exitPocketLock() {
+        if (!mPowerManager.isInteractive()) {
+            return; // Stay locked and listening for the next wake-up.
+        }
+        hidePocketLock();
+        mPocketManager.setListeningExternal(false);
+    }
+
+    @VisibleForTesting
+    static boolean isKeyAllowedInPocket(int keyCode, boolean interactive, boolean musicActive) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_POWER:
+            case KeyEvent.KEYCODE_HEADSETHOOK:
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_STOP:
+            case KeyEvent.KEYCODE_MEDIA_NEXT:
+                return true;
+            case KeyEvent.KEYCODE_VOLUME_UP:
+            case KeyEvent.KEYCODE_VOLUME_DOWN:
+                return !interactive || musicActive;
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+            case KeyEvent.KEYCODE_VOLUME_MUTE:
+                return !interactive;
+            default:
+                return false;
+        }
     }
 
     private void handleHideBootMessage() {

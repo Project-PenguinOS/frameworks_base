@@ -127,13 +127,16 @@ public class PocketService extends SystemService implements IBinder.DeathRecipie
      */
     private static final float POCKET_LIGHT_MAX_THRESHOLD = 3.0f;
 
+    /** Distance below which the device counts as covered, as on the stock ROM. */
+    private static final float POCKET_NEAR_DISTANCE = 4.0f;
+
     private final ArrayList<IPocketCallback> mCallbacks= new ArrayList<>();
 
     private Context mContext;
     private boolean mEnabled;
     private boolean mSystemReady;
     private boolean mSystemBooted;
-    private boolean mInteractive;
+    private boolean mInteractive = true; // The screen is on while booting.
     private boolean mPending;
     private PocketHandler mHandler;
     private PocketObserver mObserver;
@@ -487,8 +490,10 @@ public class PocketService extends SystemService implements IBinder.DeathRecipie
         }
         if (enabled != mEnabled) {
             mEnabled = enabled;
-            mHandler.removeCallbacksAndMessages(null);
             update();
+            if (!enabled) {
+                dispatchCallbacks(); // Do not leave clients stuck in the pocket state.
+            }
         }
     }
 
@@ -552,6 +557,7 @@ public class PocketService extends SystemService implements IBinder.DeathRecipie
         if (mVendorSensorRegistered) {
             mVendorSensorState = mLastVendorSensorState = VENDOR_SENSOR_UNKNOWN;
             mSensorManager.unregisterListener(mVendorSensorListener);
+            mHandler.removeMessages(PocketHandler.MSG_SENSOR_EVENT_VENDOR);
             mVendorSensorRegistered = false;
         }
     }
@@ -590,6 +596,7 @@ public class PocketService extends SystemService implements IBinder.DeathRecipie
         if (mProximityRegistered) {
             mLastProximityState = mProximityState = PROXIMITY_UNKNOWN;
             mSensorManager.unregisterListener(mProximityListener);
+            mHandler.removeMessages(PocketHandler.MSG_SENSOR_EVENT_PROXIMITY);
             mProximityRegistered = false;
         }
     }
@@ -630,6 +637,7 @@ public class PocketService extends SystemService implements IBinder.DeathRecipie
         if (mLightRegistered) {
             mLightState = mLastLightState = LIGHT_UNKNOWN;
             mSensorManager.unregisterListener(mLightListener);
+            mHandler.removeMessages(PocketHandler.MSG_SENSOR_EVENT_LIGHT);
             mLightRegistered = false;
         }
     }
@@ -714,7 +722,6 @@ public class PocketService extends SystemService implements IBinder.DeathRecipie
                 registerSensorListeners();
             }
         } else {
-            mHandler.removeCallbacksAndMessages(null);
             unregisterSensorListeners();
         }
         dispatchCallbacks();
@@ -845,7 +852,8 @@ public class PocketService extends SystemService implements IBinder.DeathRecipie
                 mProximityState = PROXIMITY_UNKNOWN;
             } else {
                 final float value = sensorEvent.values[0];
-                final boolean isPositive = sensorEvent.values[0] < mProximityMaxRange;
+                final boolean isPositive = value >= 0
+                        && value < Math.min(mProximityMaxRange, POCKET_NEAR_DISTANCE);
                 if (DEBUG) {
                     final long time = SystemClock.uptimeMillis();
                     Log.d(TAG, "Event: time=" + time + ", value=" + value
@@ -864,7 +872,6 @@ public class PocketService extends SystemService implements IBinder.DeathRecipie
     }
 
     private void handleUnregisterTimeout() {
-        mHandler.removeCallbacksAndMessages(null);
         unregisterSensorListeners();
     }
 

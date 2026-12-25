@@ -15,7 +15,6 @@
  */
 package com.android.server.policy.pocket;
 
-import android.animation.Animator;
 import android.content.Context;
 import android.graphics.PixelFormat;
 import android.os.Handler;
@@ -28,25 +27,22 @@ import android.view.WindowManager;
  * This class provides a fullscreen overlays view, displaying itself
  * even on top of lock screen. While this view is displaying touch
  * inputs are not passed to the the views below.
- * @see android.view.WindowManager.LayoutParams.TYPE_SECURE_SYSTEM_OVERLAY
+ * @see android.view.WindowManager.LayoutParams.TYPE_POINTER
  * @author Carlo Savignano
  */
 public class PocketLock {
 
+    private static final long FADE_IN_MS = 500;
+
     private final Context mContext;
-    private WindowManager mWindowManager;
+    private final WindowManager mWindowManager;
+    private final Handler mHandler;
+    private final View mView;
     private WindowManager.LayoutParams mLayoutParams;
-    private Handler mHandler;
-    private View mView;
-    private View mHintContainer;
 
     private boolean mAttached;
-    private boolean mAnimating;
+    private boolean mRevealed;
 
-    /**
-     * Creates pocket lock objects, inflate view and set layout parameters.
-     * @param context
-     */
     public PocketLock(Context context) {
         mContext = context;
         mHandler = new Handler();
@@ -54,124 +50,50 @@ public class PocketLock {
         mLayoutParams = getLayoutParams();
         mView = LayoutInflater.from(mContext).inflate(
                 com.android.internal.R.layout.pocket_lock_view, null);
+        mView.setVisibility(View.VISIBLE);
+        mView.setOnTouchListener((v, event) -> {
+            reveal();
+            return true;
+        });
     }
 
-    public void show(final boolean animate) {
-        final Runnable r = new Runnable() {
-            @Override
-            public void run() {
-                if (mAttached) {
-                    return;
-                }
-
-                if (mAnimating) {
-                    mView.animate().cancel();
-                }
-
-                if (animate) {
-                    mView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-                    mView.animate().alpha(1.0f).setListener(new Animator.AnimatorListener() {
-                        @Override
-                        public void onAnimationStart(Animator animator) {
-                            mAnimating = true;
-                        }
-
-                        @Override
-                        public void onAnimationEnd(Animator animator) {
-                            mView.setLayerType(View.LAYER_TYPE_NONE, null);
-                            mAnimating = false;
-                        }
-
-                        @Override
-                        public void onAnimationCancel(Animator animator) {
-                        }
-
-                        @Override
-                        public void onAnimationRepeat(Animator animator) {
-                        }
-                    }).withStartAction(new Runnable() {
-                        @Override
-                        public void run() {
-                            mView.setAlpha(0.0f);
-                            mView.setVisibility(View.VISIBLE);
-                            addView();
-                        }
-                    }).start();
-                } else {
-                    mView.setVisibility(View.VISIBLE);
-                    mView.setAlpha(1.0f);
-                    addView();
-                }
-            }
-        };
-
-        mHandler.post(r);
-    }
-
-    public void hide(final boolean animate) {
-        final Runnable r = new Runnable() {
-            @Override
-            public void run() {
-                if (!mAttached) {
-                    return;
-                }
-
-                if (mAnimating) {
-                    mView.animate().cancel();
-                }
-
-                if (animate) {
-                    mView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-                    mView.animate().alpha(0.0f).setListener(new Animator.AnimatorListener() {
-                        @Override
-                        public void onAnimationStart(Animator animator) {
-                            mAnimating = true;
-                        }
-
-                        @Override
-                        public void onAnimationEnd(Animator animator) {
-                            mView.setVisibility(View.GONE);
-                            mView.setLayerType(View.LAYER_TYPE_NONE, null);
-                            mAnimating = false;
-                            removeView();
-                        }
-
-                        @Override
-                        public void onAnimationCancel(Animator animator) {
-                        }
-
-                        @Override
-                        public void onAnimationRepeat(Animator animator) {
-                        }
-                    }).start();
-                } else {
-                    mView.setVisibility(View.GONE);
-                    mView.setAlpha(0.0f);
-                    removeView();
-                }
-            }
-        };
-
-        mHandler.post(r);
-    }
-
-    private void addView() {
-        if (mWindowManager != null && !mAttached) {
-            mWindowManager.addView(mView, mLayoutParams);          
-            mView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
-                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
-            mAttached = true;
-        }
-    }
-
-    private void removeView() {
-        if (mWindowManager != null && mAttached) {          
+    /** Blocks touch at once. Nothing is visible until {@link #reveal()}. */
+    public void show() {
+        mHandler.post(() -> {
+            mView.animate().cancel();
+            mView.setAlpha(0f);
             mView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-            mWindowManager.removeView(mView);
-            mAnimating = false;
-            mAttached = false;
-        }
+            mRevealed = false;
+            if (!mAttached) {
+                mWindowManager.addView(mView, mLayoutParams);
+                mAttached = true;
+            }
+        });
+    }
+
+    /** Fades in the guide that explains how to leave pocket mode. */
+    public void reveal() {
+        mHandler.post(() -> {
+            if (!mAttached || mRevealed) {
+                return;
+            }
+            mRevealed = true;
+            mView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+            mView.animate().alpha(1f).setDuration(FADE_IN_MS);
+        });
+    }
+
+    /** No fade-out: it would stall, and keep blocking touch, if the screen goes off meanwhile. */
+    public void hide() {
+        mHandler.post(() -> {
+            if (mAttached) {
+                mView.animate().cancel();
+                mWindowManager.removeViewImmediate(mView);
+                mAttached = false;
+            }
+        });
     }
 
     private WindowManager.LayoutParams getLayoutParams() {
@@ -180,13 +102,16 @@ public class PocketLock {
         mLayoutParams.height = WindowManager.LayoutParams.MATCH_PARENT;
         mLayoutParams.width = WindowManager.LayoutParams.MATCH_PARENT;
         mLayoutParams.gravity = Gravity.CENTER;
-        mLayoutParams.type = WindowManager.LayoutParams.TYPE_SECURE_SYSTEM_OVERLAY;
+        // TYPE_SECURE_SYSTEM_OVERLAY is forced to FLAG_NOT_TOUCHABLE and would block nothing.
+        mLayoutParams.type = WindowManager.LayoutParams.TYPE_POINTER;
+        mLayoutParams.inputFeatures |=
+                WindowManager.LayoutParams.INPUT_FEATURE_DISABLE_USER_ACTIVITY;
+        mLayoutParams.setTitle("PocketLock");
         mLayoutParams.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         mLayoutParams.flags = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
-                | WindowManager.LayoutParams.FLAG_FULLSCREEN
                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
         return mLayoutParams;
     }
