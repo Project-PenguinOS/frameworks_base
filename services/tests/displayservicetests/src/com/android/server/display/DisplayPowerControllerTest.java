@@ -1395,6 +1395,46 @@ public final class DisplayPowerControllerTest {
     }
 
     @Test
+    public void testDisplayDeviceChange_stopsPreviousAutomaticBrightnessController() {
+        AutomaticBrightnessController newController = mock(AutomaticBrightnessController.class);
+        ((TestInjector) mHolder.injector).mAutomaticBrightnessController = newController;
+
+        setUpDisplay(DISPLAY_ID, "new_unique_id", mHolder.display, mock(DisplayDevice.class),
+                mHolder.config, /* isEnabled= */ true);
+        mHolder.dpc.onDisplayChanged(mHolder.hbmMetadata, Layout.NO_LEAD_DISPLAY);
+        advanceTime(1);
+
+        verify(mHolder.automaticBrightnessController).stop();
+        verify(newController, never()).stop();
+    }
+
+    @Test
+    public void testDisplayDeviceChange_stopsControllerWhenAutoBrightnessGoesAway() {
+        setUpDisplay(DISPLAY_ID, "new_unique_id", mHolder.display, mock(DisplayDevice.class),
+                mHolder.config, /* isEnabled= */ true);
+        when(mHolder.config.isAutoBrightnessAvailable()).thenReturn(false);
+        mHolder.dpc.onDisplayChanged(mHolder.hbmMetadata, Layout.NO_LEAD_DISPLAY);
+        advanceTime(1);
+
+        verify(mHolder.automaticBrightnessController).stop();
+    }
+
+    @Test
+    public void testSwitchUser_presetChange_stopsPreviousAutomaticBrightnessController() {
+        when(mHolder.automaticBrightnessController.getPreset()).thenReturn(
+                Settings.System.SCREEN_BRIGHTNESS_AUTOMATIC_BRIGHT);
+        AutomaticBrightnessController newController = mock(AutomaticBrightnessController.class);
+        ((TestInjector) mHolder.injector).mAutomaticBrightnessController = newController;
+
+        mHolder.dpc.onSwitchUser(/* newUserId= */ 15, /* userSerial= */ 12345,
+                /* newBrightness= */ 0.65f);
+        advanceTime(1);
+
+        verify(mHolder.automaticBrightnessController).stop();
+        verify(newController, never()).stop();
+    }
+
+    @Test
     public void testUpdateBrightnessThrottlingDataId() {
         String throttlingDataId = "throttling-data-id";
         mHolder.display.getDisplayInfoLocked().thermalBrightnessThrottlingDataId =
@@ -2828,7 +2868,7 @@ public final class DisplayPowerControllerTest {
     private class TestInjector extends DisplayPowerController.Injector {
         private final DisplayPowerState mDisplayPowerState;
         private final DualRampAnimator<DisplayPowerState> mAnimator;
-        private final AutomaticBrightnessController mAutomaticBrightnessController;
+        private AutomaticBrightnessController mAutomaticBrightnessController;
         private final WakelockController mWakelockController;
         private final BrightnessMappingStrategy mBrightnessMappingStrategy;
         private final HighBrightnessModeController mHighBrightnessModeController;

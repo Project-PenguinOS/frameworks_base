@@ -1151,6 +1151,15 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
     }
 
     private void setUpAutoBrightness(Context context, Handler handler) {
+        final AutomaticBrightnessController previous = mAutomaticBrightnessController;
+        createAutomaticBrightnessController(context, handler);
+        if (previous != null && previous != mAutomaticBrightnessController) {
+            // Its light sensor listener would otherwise stay registered.
+            previous.stop();
+        }
+    }
+
+    private void createAutomaticBrightnessController(Context context, Handler handler) {
         mUseSoftwareAutoBrightnessConfig = mDisplayDeviceConfig.isAutoBrightnessAvailable();
 
         if (!mUseSoftwareAutoBrightnessConfig || (Flags.changeDefaultDisplayLidClosed()
@@ -3163,12 +3172,7 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
             } else if (uri.equals(Settings.Secure.getUriFor(AutoBrightnessTuning.SETTING))) {
                 Slog.i(mTag, "Auto-brightness tuning changed");
                 loadBrightnessRampRates();
-                final AutomaticBrightnessController previous = mAutomaticBrightnessController;
                 setUpAutoBrightness(mContext, mHandler);
-                if (previous != null && previous != mAutomaticBrightnessController) {
-                    // Its light sensor listener would otherwise stay registered.
-                    previous.stop();
-                }
                 sendUpdatePowerState();
             } else if (uri.equals(
                     Settings.System.getUriFor(Settings.System.SCREEN_OFF_ANIMATION))) {
