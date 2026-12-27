@@ -239,6 +239,10 @@ class WallpaperRepositoryImplTest : SysuiTestCase() {
             secureSettings.putInt(Settings.Secure.DOZE_ALWAYS_ON, 1)
             secureSettings.putInt(Settings.Secure.DOZE_ALWAYS_ON_WALLPAPER_ENABLED, 1)
             context.orCreateTestableResources.addOverride(
+                SysUIR.integer.config_dozeSupportsAodWallpaperOverride,
+                -1,
+            )
+            context.orCreateTestableResources.addOverride(
                 R.bool.config_dozeSupportsAodWallpaper,
                 false,
             )
@@ -310,6 +314,10 @@ class WallpaperRepositoryImplTest : SysuiTestCase() {
             underTest = kosmos.wallpaperRepository
             secureSettings.putInt(Settings.Secure.DOZE_ALWAYS_ON, 1)
             secureSettings.putInt(Settings.Secure.DOZE_ALWAYS_ON_WALLPAPER_ENABLED, 1)
+            context.orCreateTestableResources.addOverride(
+                SysUIR.integer.config_dozeSupportsAodWallpaperOverride,
+                -1,
+            )
             context.orCreateTestableResources.addOverride(
                 R.bool.config_dozeSupportsAodWallpaper,
                 false,

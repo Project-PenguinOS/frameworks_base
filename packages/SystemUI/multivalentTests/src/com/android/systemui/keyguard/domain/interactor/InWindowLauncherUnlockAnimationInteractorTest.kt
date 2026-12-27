@@ -31,6 +31,7 @@ import com.android.systemui.keyguard.shared.model.TransitionStep
 import com.android.systemui.keyguard.util.mockTopActivityClassName
 import com.android.systemui.kosmos.applicationCoroutineScope
 import com.android.systemui.kosmos.testScope
+import com.android.systemui.scene.domain.interactor.sceneInteractor
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.activityManagerWrapper
 import com.android.systemui.testKosmos
@@ -56,6 +57,7 @@ class InWindowLauncherUnlockAnimationInteractorTest : SysuiTestCase() {
             { kosmos.keyguardSurfaceBehindRepository },
             kosmos.activityManagerWrapper,
             kosmos.keyguardWakeDirectlyToGoneInteractor,
+            kosmos.sceneInteractor,
         )
     }
     private val testScope = kosmos.testScope
