@@ -743,7 +743,7 @@ public class NotificationStackScrollLayout
             placement = 31 * placement + Float.hashCode(row.getBottomCornerRadius());
             placement = 31 * placement + Float.hashCode(row.getTranslationZ());
             placement = 31 * placement + mStackScrollAlgorithm.getCardDeckDepth(row);
-            placement = 31 * placement + (row.getAlpha() > 0f ? 1 : 0);
+            placement = 31 * placement + (coversDeck(row) ? 1 : 0);
         }
         if (!stacked) placement = 0;
         if (placement == mDeckPlacement) return;
@@ -8165,7 +8165,7 @@ public class NotificationStackScrollLayout
             final View child = getChildAt(i);
             if (child == row) return false;
             if (!(child instanceof ExpandableNotificationRow front)
-                    || front.getVisibility() != VISIBLE || front.getAlpha() <= 0f
+                    || !coversDeck(front)
                     || front.getTranslationZ() != row.getTranslationZ()) {
                 continue;
             }
@@ -8366,7 +8366,7 @@ public class NotificationStackScrollLayout
     }
 
     private boolean coversDeck(ExpandableNotificationRow front) {
-        return front.getVisibility() == VISIBLE
+        return front.getVisibility() == VISIBLE && !front.isDrawingAppearAnimation()
                 && front.getAlpha() * front.getTransitionAlpha() * restackAlpha(front) >= 0.5f;
     }
 
