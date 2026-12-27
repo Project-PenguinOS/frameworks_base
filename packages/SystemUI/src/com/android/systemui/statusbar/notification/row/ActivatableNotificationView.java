@@ -724,7 +724,8 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
 
     private void setContentAlpha(float contentAlpha) {
         setAlphaAndLayerType(getContentView(), contentAlpha);
-        setGlassAppearAlpha(contentAlpha);
+        // Heads-ups slide in on a solid background.
+        setGlassAppearAlpha(mIsHeadsUpAnimation ? 1f : contentAlpha);
         // After updating the current view, reset all views.
         if (contentAlpha == 1f) {
             resetAllContentAlphas();
@@ -751,7 +752,9 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
      *
      * This should setAlpha(1.0f) and setLayerType(LAYER_TYPE_NONE) for all content views.
      */
-    protected void resetAllContentAlphas() {}
+    protected void resetAllContentAlphas() {
+        setGlassAppearAlpha(1f);
+    }
 
     @Override
     public void applyRoundnessAndInvalidate() {

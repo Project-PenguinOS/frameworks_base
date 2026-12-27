@@ -285,8 +285,12 @@ public class NotificationBackgroundView extends View implements Dumpable,
     /** Draws the blur drawable, its region cut to {@link #setBlurClip}. */
     private void drawBlur(Canvas canvas, Rect bounds) {
         // Set once: flipping bounds every frame re-sends the blur region.
-        final int fullTop = bounds.top;
-        final int fullBottom = bounds.bottom;
+        // The region ignores the view's clip, which the appear animation grows with the card.
+        final Rect appearClip = getClipBounds();
+        final int fullTop = appearClip == null
+                ? bounds.top : Math.max(bounds.top, appearClip.top);
+        final int fullBottom = appearClip == null
+                ? bounds.bottom : Math.min(bounds.bottom, appearClip.bottom);
         final int top = Math.max(fullTop, mBlurClipTop);
         final int bottom = Math.max(top, Math.min(fullBottom, mBlurClipBottom));
         // Also for unchanged bounds: it rebuilds an outline that was dropped while hidden.
@@ -299,6 +303,15 @@ public class NotificationBackgroundView extends View implements Dumpable,
             updateBlurRadii();
         }
         mBackgroundBlurDrawable.draw(canvas);
+    }
+
+    @Override
+    public void setClipBounds(Rect clipBounds) {
+        super.setClipBounds(clipBounds);
+        // A new clip alone does not redraw the view, and drawBlur() cuts the region to it.
+        if (mBackgroundBlurDrawable != null) {
+            invalidate();
+        }
     }
 
     /** Sets the part of this card the stack shows; the blur region is cut to it. */
@@ -342,12 +355,8 @@ public class NotificationBackgroundView extends View implements Dumpable,
             return;
         }
         mGlassBounds.set(bounds);
-        final int save = mGlassAppearAlpha < 1f
-                ? canvas.saveLayerAlpha(mGlassBounds, Math.round(255 * mGlassAppearAlpha))
-                : canvas.save();
         LiquidGlass.drawRim(canvas, mGlassBounds, mCornerRadii,
                 getResources().getDisplayMetrics().density);
-        canvas.restoreToCount(save);
     }
 
     @Override
@@ -821,10 +830,15 @@ public class NotificationBackgroundView extends View implements Dumpable,
 
     /** The blur region ignores the clip that shrinks a card as it appears or disappears. */
     public void setGlassAppearAlpha(float alpha) {
+        if (mBackgroundBlurDrawable == null) {
+            alpha = 1f;
+        }
         if (mGlassAppearAlpha == alpha) {
             return;
         }
         mGlassAppearAlpha = alpha;
+        // The frost and the rim fade with the view; only the blur region needs its own alpha.
+        setAlpha(alpha);
         if (mBackgroundBlurDrawable != null) {
             mBackgroundBlurDrawable.setAlpha(blurRegionAlpha());
         }

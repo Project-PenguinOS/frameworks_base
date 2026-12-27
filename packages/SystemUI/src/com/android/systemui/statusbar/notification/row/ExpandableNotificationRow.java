@@ -3778,6 +3778,7 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
 
     @Override
     public void resetAllContentAlphas() {
+        super.resetAllContentAlphas();
         mLogger.logResetAllContentAlphas(mLoggingKey);
         mPrivateLayout.setAlpha(1f);
         mPrivateLayout.setLayerType(LAYER_TYPE_NONE, null);
