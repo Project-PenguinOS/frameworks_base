@@ -1337,9 +1337,8 @@ public class HeadsUpManagerImpl
 
             if (NotificationThrottleHun.isEnabled()) {
                 mEntriesToRemoveWhenReorderingAllowed.add(entry);
-                if (!mVisualStabilityProvider.isReorderingAllowed()) {
-                    entry.setSeenInShade(true);
-                }
+                // Also clears the mark of an earlier alert, which would skip this one's animation.
+                entry.setSeenInShade(!mVisualStabilityProvider.isReorderingAllowed());
             }
         }
 
