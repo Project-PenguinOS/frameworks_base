@@ -651,6 +651,17 @@ class HeadsUpManagerImplTest(flags: FlagsParameterization) : SysuiTestCase() {
     }
 
     @Test
+    @EnableFlags(NotificationThrottleHun.FLAG_NAME)
+    fun testShowNotification_alertsAgain_seenInShadeCleared() {
+        kosmos.visualStabilityProvider.isReorderingAllowed = true
+
+        val notifEntry = HeadsUpManagerTestUtil.createEntry(/* id= */ 0, mContext)
+        notifEntry.isSeenInShade = true
+        underTest.showNotification(notifEntry)
+        assertThat(notifEntry.isSeenInShade).isFalse()
+    }
+
+    @Test
     fun testShowNotification_sticky_neverAutoDismisses() {
         val entry = createStickyEntry(id = 0)
         useAccessibilityTimeout(false)

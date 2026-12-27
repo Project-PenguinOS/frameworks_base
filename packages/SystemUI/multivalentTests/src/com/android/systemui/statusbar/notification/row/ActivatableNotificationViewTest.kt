@@ -43,6 +43,8 @@ import org.junit.Before
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.atLeastOnce
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.argThat
 
@@ -282,6 +284,36 @@ class ActivatableNotificationViewTest : SysuiTestCase() {
             expectedRight = finalWidth.toFloat(),
             expectedBottom = finalHeight.toFloat(),
         )
+    }
+
+    @Test
+    fun appearAnimation_backgroundFollowsContentAlpha() {
+        val background = mView.mNotificationBackgroundView
+
+        mView.performAddAnimation(0, 100, false, false, null)
+        verify(background).setGlassAppearAlpha(0f)
+
+        mView.cancelAppearDrawing()
+        verify(background, atLeastOnce()).setGlassAppearAlpha(1f)
+        assertThat(mView.mContentView.alpha).isEqualTo(1f)
+    }
+
+    @Test
+    fun appearAnimation_headsUp_keepsBackground() {
+        val background = mView.mNotificationBackgroundView
+
+        mView.performAddAnimation(0, 100, true, false, null)
+
+        verify(background, never()).setGlassAppearAlpha(0f)
+    }
+
+    @Test
+    fun setGlassAppearAlpha_withoutBlur_keepsBackground() {
+        val background = NotificationBackgroundView(mContext, null)
+
+        background.setGlassAppearAlpha(0.5f)
+
+        assertThat(background.alpha).isEqualTo(1f)
     }
 
     /** Helper to verify the bounds of a Path set on an Outline. */

@@ -2154,6 +2154,52 @@ class StackScrollAlgorithmTest(flags: FlagsParameterization) : SysuiTestCase() {
         assertThat(stateCaptor.firstValue.firstViewInShelf).isNull()
     }
 
+    /** Lays out [heights] as cards in a shade whose panel has [panelHeight] of room. */
+    private fun layoutCards(panelHeight: Float, vararg heights: Int): List<ExpandableViewState> {
+        hostView.removeAllViews()
+        val rows =
+            heights.map { height ->
+                mockExpandableNotificationRow().also {
+                    whenever(it.roundableState).thenReturn(RoundableState(it, it, 0f))
+                    whenever(it.entryAdapter).thenReturn(notificationEntryAdapter)
+                    whenever(it.collapsedHeight).thenReturn(height)
+                    whenever(it.intrinsicHeight).thenReturn(height)
+                    whenever(it.headerVisibleAmount).thenReturn(1f)
+                    hostView.addView(it)
+                }
+            }
+        ambientState.shelf = notificationShelf
+        ambientState.stackScrollTop = 500f
+        ambientState.expansionFraction = 1f
+        ambientState.interpolatedStackHeight = panelHeight
+        ambientState.stackEndHeight = panelHeight
+        ambientState.isShadeExpanded = true
+        stackScrollAlgorithm.setIsExpanded(true)
+        stackScrollAlgorithm.resetViewStates(ambientState, 0)
+        return rows.map { it.viewState }
+    }
+
+    @Test
+    @EnableSceneContainer
+    fun cardPile_shortPanel_firstCardStaysInPlace() {
+        val states = layoutCards(panelHeight = 150f, 700, 250, 250, 380)
+
+        assertThat(states[0].yTranslation).isEqualTo(500f)
+        states.drop(1).forEach { assertThat(it.hidden).isTrue() }
+    }
+
+    @Test
+    @EnableSceneContainer
+    fun cardPile_cardsGoDeeperTowardsTheBottom() {
+        layoutCards(panelHeight = 700f, 250, 250, 250, 250)
+
+        val depths =
+            (0 until 4).map { stackScrollAlgorithm.getCardDeckDepth(hostView.getChildAt(it)) }
+        assertThat(depths.first()).isEqualTo(0)
+        assertThat(depths).isInOrder()
+        assertThat(depths.last()).isGreaterThan(0)
+    }
+
     private fun createHunViewMock(
         isShadeOpen: Boolean,
         fullyVisible: Boolean,
