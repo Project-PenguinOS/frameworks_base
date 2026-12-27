@@ -833,6 +833,8 @@ public class CaptionWindowDecorViewModel implements WindowDecorViewModel, FocusT
 
         decoration.close();
         mFloatDecors.remove(taskInfo.taskId);
+        mFloatOrder.remove(Integer.valueOf(taskInfo.taskId));
+        mSkipSettle.remove(Integer.valueOf(taskInfo.taskId));
         if (mPenguinFloat) {
             mFloatMinimized.remove(taskInfo.taskId);
             if (mFloatMenu != null && mFloatMenu.getTaskId() == taskInfo.taskId) {
