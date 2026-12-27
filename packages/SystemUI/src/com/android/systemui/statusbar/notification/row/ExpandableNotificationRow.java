@@ -3192,6 +3192,22 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     }
 
     @Override
+    public void setLockscreenGlass(boolean lockscreen) {
+        super.setLockscreenGlass(lockscreen);
+        if (mIsSummaryWithChildren) {
+            mChildrenContainer.setLockscreenGlass(lockscreen);
+        }
+    }
+
+    @Override
+    public void setBlurViewAlpha(float alpha) {
+        super.setBlurViewAlpha(alpha);
+        if (mIsSummaryWithChildren) {
+            mChildrenContainer.setBlurViewAlpha(alpha);
+        }
+    }
+
+    @Override
     public void setBlurRegionSuppressed(boolean suppressed) {
         super.setBlurRegionSuppressed(suppressed);
         if (mIsSummaryWithChildren) {

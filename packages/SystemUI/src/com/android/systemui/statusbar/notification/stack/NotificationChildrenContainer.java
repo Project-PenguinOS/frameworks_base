@@ -1892,6 +1892,20 @@ public class NotificationChildrenContainer extends ViewGroup
         }
     }
 
+    /** Propagates the lock screen glass look to the group's child rows. */
+    public void setLockscreenGlass(boolean lockscreen) {
+        for (ExpandableNotificationRow child : mAttachedChildren) {
+            child.setLockscreenGlass(lockscreen);
+        }
+    }
+
+    /** Propagates the group's alpha to its child rows' blur regions. */
+    public void setBlurViewAlpha(float alpha) {
+        for (ExpandableNotificationRow child : mAttachedChildren) {
+            child.setBlurViewAlpha(alpha * child.getAlpha() * child.getTransitionAlpha());
+        }
+    }
+
     /** Propagates blur region suppression to the group's child rows. */
     public void setBlurRegionSuppressed(boolean suppressed) {
         for (ExpandableNotificationRow child : mAttachedChildren) {
