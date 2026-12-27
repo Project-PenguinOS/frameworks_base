@@ -340,7 +340,7 @@ public class StackScrollAlgorithm {
             final int height = state.height;
             if (!canStack(row, ambientState)) {
                 previousTop = y;
-                previousBottom = y + height;
+                previousBottom = Math.max(previousBottom, y + height);
                 continue;
             }
             // Like iOS: past the bottom line the card slows down and settles a little under the
@@ -353,23 +353,23 @@ public class StackScrollAlgorithm {
                             Math.max(row.getCollapsedHeight(), Math.ceil(deckLine - y)));
             final float layoutBottom = y + deckHeight;
             final float over = layoutBottom - deckLine;
-            if (over <= 0f) {
+            // The first card has none to slide under: pulled up, it would cover the shade header.
+            if (over <= 0f || previousBottom == Float.NEGATIVE_INFINITY) {
                 state.clipTopAmount = 0;
                 previousTop = y;
-                previousBottom = y + height;
+                previousBottom = Math.max(previousBottom, y + height);
                 continue;
             }
             final float t = 1f - (float) Math.exp(-over / mDeckDecay);
             final float drawnBottom = deckLine + mDeckPeek * t;
             final float scale = 1f - CardDeck.DECK_SCALE * t;
             final float drawnTop = drawnBottom - deckHeight * scale;
-            final float alpha = previousBottom == Float.NEGATIVE_INFINITY ? 1f
-                    : MathUtils.saturate((drawnBottom - previousBottom) / mDeckFade);
+            final float alpha =
+                    MathUtils.saturate((drawnBottom - previousBottom) / mDeckFade);
             // Scaled from its top edge. A card taller than the one in front only shows below that
             // card's top, not in the gap above it.
             state.setYTranslation(drawnTop, "StackScrollAlgorithm.cardStack");
-            state.clipTopAmount = previousTop == Float.NEGATIVE_INFINITY ? 0
-                    : (int) Math.max(0f, (previousTop - drawnTop) / scale);
+            state.clipTopAmount = (int) Math.max(0f, (previousTop - drawnTop) / scale);
             state.inShelf = false;
             state.setZTranslation(0f);
             mDeckDepth.put(row, ++depth);
@@ -377,7 +377,7 @@ public class StackScrollAlgorithm {
             state.hidden = alpha <= 0f;
             scaleCard(row, scale);
             previousTop = Math.max(drawnTop, previousTop);
-            previousBottom = drawnBottom;
+            previousBottom = Math.max(previousBottom, drawnBottom);
         }
         // A section header moves up with the card under it and fades as the card above it slides
         // over it.
