@@ -4706,6 +4706,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         return am.isMusicActive();
     }
 
+    /** Also true while a call rings, where the volume keys silence it. */
+    private boolean isInCall() {
+        final TelecomManager telecomManager = getTelecommService();
+        return telecomManager != null && telecomManager.isInCall();
+    }
+
     // TODO(b/117479243): handle it in InputPolicy
     /** {@inheritDoc} */
     @Override
@@ -4758,7 +4764,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         if (mIsDeviceInPocket && (!interactive || mPocketLockShowing)) {
             if (interactive && !down && keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
                 exitPocketLock();
-            } else if (!isKeyAllowedInPocket(keyCode, interactive, isMusicActive())) {
+            } else if (!isKeyAllowedInPocket(keyCode, interactive,
+                    isMusicActive() || isInCall())) {
                 if (interactive && down) {
                     mPocketLock.reveal();
                 }
@@ -6241,7 +6248,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     }
 
     @VisibleForTesting
-    static boolean isKeyAllowedInPocket(int keyCode, boolean interactive, boolean musicActive) {
+    static boolean isKeyAllowedInPocket(int keyCode, boolean interactive, boolean volumeInUse) {
         switch (keyCode) {
             case KeyEvent.KEYCODE_POWER:
             case KeyEvent.KEYCODE_HEADSETHOOK:
@@ -6253,7 +6260,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 return true;
             case KeyEvent.KEYCODE_VOLUME_UP:
             case KeyEvent.KEYCODE_VOLUME_DOWN:
-                return !interactive || musicActive;
+                return !interactive || volumeInUse;
             case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
             case KeyEvent.KEYCODE_VOLUME_MUTE:
                 return !interactive;
