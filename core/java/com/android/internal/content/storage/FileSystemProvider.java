@@ -52,6 +52,7 @@ import android.webkit.MimeTypeMap;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.content.storage.flags.Flags;
+import com.android.internal.os.BackgroundThread;
 import com.android.internal.util.ArrayUtils;
 
 import libcore.io.IoUtils;
@@ -85,6 +86,12 @@ import java.util.regex.Pattern;
 public abstract class FileSystemProvider extends DocumentsProvider {
 
     private static final String TAG = "FileSystemProvider";
+
+    /**
+     * MediaProvider keeps a new file pending until it is scanned. That happens once it is written,
+     * so only scan it after this long when nobody writes to it.
+     */
+    private static final long SCAN_UNWRITTEN_DELAY_MS = 5_000;
 
     private static final boolean LOG_INOTIFY = false;
 
@@ -295,7 +302,13 @@ public abstract class FileSystemProvider extends DocumentsProvider {
                 throw new IllegalStateException("Failed to touch " + file + ": " + e);
             }
         }
-        updateMediaStore(getContext(), file);
+        if (file.isDirectory() || isNoMedia(file)) {
+            updateMediaStore(getContext(), file);
+        } else {
+            final ContentResolver resolver = getContext().getContentResolver();
+            BackgroundThread.getHandler().postDelayed(
+                    () -> MediaStore.scanFile(resolver, file), childId, SCAN_UNWRITTEN_DELAY_MS);
+        }
         return childId;
     }
 
@@ -357,13 +370,16 @@ public abstract class FileSystemProvider extends DocumentsProvider {
         return docId;
     }
 
+    private static boolean isNoMedia(File file) {
+        return file.getName().toLowerCase(Locale.ROOT).endsWith(".nomedia");
+    }
+
     private static void updateMediaStore(@NonNull Context context, File file) {
         if (file != null) {
             final ContentResolver resolver = context.getContentResolver();
-            final String noMedia = ".nomedia";
             // For file, check whether the file name is .nomedia or not.
             // If yes, scan the parent directory to update all files in the directory.
-            if (!file.isDirectory() && file.getName().toLowerCase(Locale.ROOT).endsWith(noMedia)) {
+            if (!file.isDirectory() && isNoMedia(file)) {
                 MediaStore.scanFile(resolver, file.getParentFile());
             } else {
                 MediaStore.scanFile(resolver, file);
@@ -558,11 +574,13 @@ public abstract class FileSystemProvider extends DocumentsProvider {
         } else {
             try {
                 // When finished writing, kick off media scanner
-                return ParcelFileDescriptor.open(
+                final ParcelFileDescriptor fd = ParcelFileDescriptor.open(
                         file, pfdMode, mHandler, (IOException e) -> {
                             onDocIdChanged(documentId);
                             scanFile(visibleFile);
                         });
+                BackgroundThread.getHandler().removeCallbacksAndEqualMessages(documentId);
+                return fd;
             } catch (IOException e) {
                 throw new FileNotFoundException("Failed to open for writing: " + e);
             }

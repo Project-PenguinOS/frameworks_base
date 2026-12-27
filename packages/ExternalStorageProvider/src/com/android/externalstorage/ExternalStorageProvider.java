@@ -791,7 +791,8 @@ public class ExternalStorageProvider extends FileSystemProvider {
             }
 
             final String canonicalPath = getPathFromDocId(documentId);
-            return !isRestrictedPath(root.rootId, canonicalPath);
+            return !isRestrictedPathFast(
+                    normalizeAndFilterDefaultIgnorableCodepoints(canonicalPath));
         } catch (Exception e) {
             Log.e(TAG, "Failed to determine isTrashSupported for file " + file, e);
             return false;
@@ -1007,7 +1008,9 @@ public class ExternalStorageProvider extends FileSystemProvider {
                     final String docId = DocumentsContract.getDocumentId(documentUri);
                     try {
                         final Bundle out = new Bundle();
-                        final Uri uri = Uri.fromFile(getFileForDocId(docId, true));
+                        final File file = getFileForDocId(docId, true);
+                        MediaStore.scanFile(getContext().getContentResolver(), file);
+                        final Uri uri = Uri.fromFile(file);
                         out.putParcelable(DocumentsContract.EXTRA_URI, uri);
                         return out;
                     } catch (FileNotFoundException e) {
