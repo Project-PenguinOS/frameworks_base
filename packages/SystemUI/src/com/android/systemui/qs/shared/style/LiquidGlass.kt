@@ -917,22 +917,22 @@ object LiquidGlassTune {
     val generation = mutableStateOf(0)
     private var lastGen = ""
     private val handler = Handler(Looper.getMainLooper())
-    private val poll =
-        object : Runnable {
-            override fun run() {
-                val gen = SystemProperties.get("debug.lg.gen")
-                if (gen != lastGen) {
-                    lastGen = gen
-                    values.clear()
-                    generation.value++
-                }
-                handler.postDelayed(this, 500)
-            }
+    private var listening = false
+    private val readGen = Runnable {
+        val gen = SystemProperties.get("debug.lg.gen")
+        if (gen != lastGen) {
+            lastGen = gen
+            values.clear()
+            generation.value++
         }
+    }
 
     internal fun start(context: Context) {
-        handler.removeCallbacks(poll)
-        handler.post(poll)
+        handler.post(readGen)
+        if (!listening) {
+            listening = true
+            SystemProperties.addChangeCallback { handler.post(readGen) }
+        }
         startAx(context)
         if (userResolver != null) return
         val resolver = context.contentResolver
@@ -1593,6 +1593,7 @@ fun Modifier.glassBlurRegion(
     val clipTop = LocalGlassClipTop.current
     val clipWindow = LocalGlassClipWindow.current
     val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val drawn = remember { booleanArrayOf(false) }
     // The COS lockscreen draws its art in this window, over anything the compositor blurs behind
     // it, so glass in front of that art is drawn here instead.
     val overArt = GlassBackdrop.drawing.value
@@ -1606,6 +1607,7 @@ fun Modifier.glassBlurRegion(
             .map { alpha -> if (alpha < 0.01f) -1 else (alpha * 255).toInt() }
             .distinctUntilChanged()
             .collect { alpha ->
+                if (alpha < 0) drawn[0] = false
                 val blur = drawable[0] ?: return@collect
                 if (alpha < 0) blur.setVisible(false, false)
                 else blur.setAlpha(alpha)
@@ -1645,8 +1647,11 @@ fun Modifier.glassBlurRegion(
             } else {
                 clipped.bottom
             }
-        val topLeft = coordinates.windowToLocal(Offset(left, top))
-        val bottomRight = coordinates.windowToLocal(Offset(right, bottom))
+        val scaleX = size.width / (far.x - origin.x)
+        val scaleY = size.height / (far.y - origin.y)
+        fun toLocal(x: Float, y: Float) = Offset((x - origin.x) * scaleX, (y - origin.y) * scaleY)
+        val topLeft = toLocal(left, top)
+        val bottomRight = toLocal(right, bottom)
         var shown =
             androidx.compose.ui.geometry.Rect(topLeft, bottomRight)
                 .intersect(androidx.compose.ui.geometry.Rect(Offset.Zero, size))
@@ -1654,14 +1659,14 @@ fun Modifier.glassBlurRegion(
             shown =
                 shown.intersect(
                     androidx.compose.ui.geometry.Rect(
-                        coordinates.windowToLocal(window.topLeft),
-                        coordinates.windowToLocal(window.bottomRight),
+                        toLocal(window.left, window.top),
+                        toLocal(window.right, window.bottom),
                     )
                 )
         }
         if (shown.isEmpty) return androidx.compose.ui.geometry.Rect.Zero
         // Snap in physical pixels, including when an ancestor scales the tile.
-        val pixel = coordinates.windowToLocal(origin + Offset(1f, 1f))
+        val pixel = Offset(scaleX, scaleY)
         return shown.copy(
             left = if (shown.left <= pixel.x) 0f else shown.left,
             top = if (shown.top <= pixel.y) 0f else shown.top,
@@ -1673,6 +1678,7 @@ fun Modifier.glassBlurRegion(
     DisposableEffect(view) {
         val observer = view.viewTreeObserver
         val listener = ViewTreeObserver.OnPreDrawListener {
+            if (!drawn[0]) return@OnPreDrawListener true
             val next = currentBounds()
             if (visible.value != next) {
                 // Apply before recording this frame, even if Compose would replay a cached layer.
@@ -1699,8 +1705,9 @@ fun Modifier.glassBlurRegion(
                 }
             onDrawBehind {
                 // Observe pre-draw invalidation and read animated clip limits in the draw phase.
-                visible.value
-                var shown = currentBounds()
+                clipWindow()
+                val measured = visible.value
+                var shown = if (drawn[0]) measured else currentBounds()
                 // Window blur ignores view alpha: it follows the launch fade by hand.
                 val alpha = (fade() * ShadeLaunchFade.alpha).coerceIn(0f, 1f)
                 if (!allowed() || alpha < 0.01f || shown.width < 1f || shown.height < 1f) {
@@ -1710,6 +1717,7 @@ fun Modifier.glassBlurRegion(
                     }
                     return@onDrawBehind
                 }
+                drawn[0] = true
                 shown = clippedCorners(corner, shown, size, rimRadii)
                 if (overArt) {
                     drawable[0]?.let { blur ->

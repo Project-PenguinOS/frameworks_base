@@ -27,6 +27,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -437,12 +438,14 @@ internal class ContentScopeImpl(
         )
     }
 
-    override fun isAlwaysComposedContentVisible(): Boolean {
-        return isAlwaysComposedContentVisible(layoutImpl.state, contentKey) &&
+    private val alwaysComposedContentVisible by derivedStateOf {
+        isAlwaysComposedContentVisible(layoutImpl.state, contentKey) &&
             layoutImpl.ancestors.all { ancestor ->
                 isAlwaysComposedContentVisible(ancestor.layoutImpl.state, ancestor.inContent)
             }
     }
+
+    override fun isAlwaysComposedContentVisible(): Boolean = alwaysComposedContentVisible
 
     private fun isAlwaysComposedContentVisible(
         layoutState: SceneTransitionLayoutState,

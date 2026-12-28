@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -182,7 +183,14 @@ constructor(
                 }
             }
         val besideNotifications = cosShade && notificationsShown
-        if (!shown && !besideNotifications) return
+        // Building the panel takes several frames, so phones keep it, unless it closes from the
+        // editor or a tile's details.
+        val keepable = remember { booleanArrayOf(false) }
+        val keep = keepable[0] && LocalSceneContainerPreloadedResources.current.isFullWidthShade
+        if (!shown && !besideNotifications && !keep) {
+            keepable[0] = false
+            return
+        }
         val coroutineScope = rememberCoroutineScope()
         val contentViewModel =
             rememberViewModel("QuickSettingsShadeOverlayContent", key = coroutineScope) {
@@ -214,9 +222,11 @@ constructor(
         val animatedBlurRadiusPx: Float by
             animateFloatAsState(targetValue = targetBlurRadiusPx, label = "NSOverlay-blurRadius")
 
+        var panelShape by remember { mutableStateOf<ShadeScrimShape?>(null) }
         // Set the bounds to null when the QuickSettings overlay disappears.
         DisposableEffectWithLifecycle(Unit) {
             onDispose {
+                panelShape = null
                 contentViewModel.onPanelShapeInWindowChanged(null)
                 contentViewModel.onShadeOverlayBoundsChanged(null)
             }
@@ -241,7 +251,6 @@ constructor(
                     )
                 }
             }
-        var panelShape by remember { mutableStateOf<ShadeScrimShape?>(null) }
         // The shape changes every frame the panel moves; reading it in composition would
         // recompose the whole overlay each frame, so follow it in a flow instead.
         LaunchedEffect(contentViewModel) {
@@ -323,6 +332,7 @@ constructor(
                                 QuickSettingsContainer(
                                     contentViewModel = contentViewModel,
                                     containerViewModel = quickSettingsContainerViewModel,
+                                    onBodyChanged = { keepable[0] = it == ShadeBodyState.Default },
                                 )
                             }
                         }
@@ -331,6 +341,7 @@ constructor(
                     QuickSettingsContainer(
                         contentViewModel = contentViewModel,
                         containerViewModel = quickSettingsContainerViewModel,
+                        onBodyChanged = { keepable[0] = it == ShadeBodyState.Default },
                     )
                 }
             }
@@ -366,6 +377,7 @@ private fun useBrightnessMirrorInOverlay(): Boolean {
 private fun ContentScope.QuickSettingsContainer(
     contentViewModel: QuickSettingsShadeOverlayContentViewModel,
     containerViewModel: QuickSettingsContainerViewModel,
+    onBodyChanged: (ShadeBodyState) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isEditing by containerViewModel.editModeViewModel.isEditing.collectAsStateWithLifecycle()
@@ -391,6 +403,14 @@ private fun ContentScope.QuickSettingsContainer(
         focusRequester.requestFocus()
     }
 
+    val bodyState =
+        when {
+            isEditing -> ShadeBodyState.Editing
+            tileDetails != null -> ShadeBodyState.TileDetails
+            else -> ShadeBodyState.Default
+        }
+    SideEffect { onBodyChanged(bodyState) }
+
     AnimatedContent(
         modifier =
             Modifier.focusRequester(focusRequester)
@@ -398,12 +418,7 @@ private fun ContentScope.QuickSettingsContainer(
                 .onLayoutRectChanged { currentHeight = it.height }
                 .semantics { paneTitle = accessibilityTitle }
                 .sysuiResTag("quick_settings_container"),
-        targetState =
-            when {
-                isEditing -> ShadeBodyState.Editing
-                tileDetails != null -> ShadeBodyState.TileDetails
-                else -> ShadeBodyState.Default
-            },
+        targetState = bodyState,
         transitionSpec = { fadeIn(tween(500)) togetherWith fadeOut(tween(500)) },
     ) { state ->
         when (state) {
