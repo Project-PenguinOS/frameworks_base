@@ -1756,11 +1756,13 @@ public final class SystemServer implements Dumpable {
             t.traceEnd();
 
             t.traceBegin("InitVBMetaDigest");
-            try {
-                android.security.trickystore.AttestationUtils.initBootHash();
-            } catch (Throwable e) {
-                Slog.e(TAG, "Failed to init VBMeta digest", e);
-            }
+            new Thread(() -> {
+                try {
+                    android.security.trickystore.AttestationUtils.initBootHash();
+                } catch (Throwable e) {
+                    Slog.e(TAG, "Failed to init VBMeta digest", e);
+                }
+            }, "InitVBMetaDigest").start();
             t.traceEnd();
 
             if (android.permission.flags.Flags.enhancedConfirmationModeApisEnabled()) {
