@@ -1,0 +1,31 @@
+package {
+    default_team: "trendy_team_android_core_graphics_stack",
+    default_applicable_licenses: ["frameworks_base_libs_hwui_license"],
+}
+
+rust_defaults {
+    name: "libhwui_png_defaults",
+    crate_name: "hwui_png",
+    srcs: ["lib.rs"],
+    edition: "2021",
+    rustlibs: [
+        "libcrc32fast",
+        "libfdeflate",
+    ],
+}
+
+rust_ffi_static {
+    name: "libhwui_png",
+    defaults: ["libhwui_png_defaults"],
+}
+
+rust_test {
+    name: "libhwui_png_test",
+    defaults: ["libhwui_png_defaults"],
+    host_supported: true,
+    rustlibs: ["libpng_rust"],
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: ["general-tests"],
+}

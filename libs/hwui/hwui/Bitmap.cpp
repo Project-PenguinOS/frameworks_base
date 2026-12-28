@@ -34,6 +34,7 @@
 #include <ui/GraphicBuffer.h>
 #include <ui/GraphicBufferMapper.h>
 
+#include "png/PngEncoder.h"
 #include "renderthread/RenderProxy.h"
 #endif
 
@@ -53,8 +54,10 @@
 #include <Gainmap.h>
 #include <SkCanvas.h>
 #include <SkColor.h>
+#include <SkColorSpace.h>
 #include <SkEncodedImageFormat.h>
 #include <SkHighContrastFilter.h>
+#include <SkICC.h>
 #include <SkImage.h>
 #include <SkImageAndroid.h>
 #include <SkJpegEncoder.h>
@@ -677,6 +680,48 @@ bool Bitmap::compress(JavaCompressFormat format, int32_t quality, SkWStream* str
     return compress(skbitmap, format, quality, stream);
 }
 
+#ifdef __ANDROID__
+static bool canEncodeFastPng(const SkImageInfo& info) {
+    return info.width() > 0 && info.height() > 0 && info.alphaType() != kUnknown_SkAlphaType &&
+           (info.colorType() == kRGBA_8888_SkColorType ||
+            info.colorType() == kBGRA_8888_SkColorType);
+}
+
+static bool encodeFastPng(SkWStream* stream, const SkPixmap& pixmap) {
+    struct Context {
+        SkWStream* stream;
+        const SkPixmap& pixmap;
+    } context{stream, pixmap};
+
+    sk_sp<SkData> icc;
+    const SkColorSpace* colorSpace = pixmap.colorSpace();
+    const bool srgb = colorSpace && colorSpace->isSRGB();
+    if (colorSpace && !srgb) {
+        skcms_TransferFunction transferFn;
+        skcms_Matrix3x3 toXYZD50;
+        if (colorSpace->toXYZD50(&toXYZD50)) {
+            colorSpace->transferFn(&transferFn);
+            icc = SkWriteICCProfile(transferFn, toXYZD50);
+        }
+    }
+
+    return hwui_png_encode(
+            pixmap.width(), pixmap.height(), !pixmap.isOpaque(), srgb,
+            icc ? icc->bytes() : nullptr, icc ? icc->size() : 0, &context,
+            [](void* ctx, uint32_t y, uint8_t* rows, size_t len) {
+                const SkPixmap& src = static_cast<Context*>(ctx)->pixmap;
+                const size_t rowBytes = static_cast<size_t>(src.width()) * 4;
+                SkImageInfo info = SkImageInfo::Make(
+                        src.width(), len / rowBytes, kRGBA_8888_SkColorType,
+                        src.isOpaque() ? kOpaque_SkAlphaType : kUnpremul_SkAlphaType);
+                return src.readPixels(info, rows, rowBytes, 0, y);
+            },
+            [](void* ctx, const uint8_t* data, size_t len) {
+                return static_cast<Context*>(ctx)->stream->write(data, len);
+            });
+}
+#endif
+
 bool Bitmap::compress(const SkBitmap& bitmap, JavaCompressFormat format,
                       int32_t quality, SkWStream* stream) {
     if (bitmap.colorType() == kAlpha_8_SkColorType) {
@@ -708,6 +753,11 @@ bool Bitmap::compress(const SkBitmap& bitmap, JavaCompressFormat format,
                                        SkPngEncoder::FilterFlag::kAvg;
                 return SkPngEncoder::Encode(stream, bitmap.pixmap(), options);
             }
+#ifdef __ANDROID__
+            if (canEncodeFastPng(bitmap.info())) {
+                return encodeFastPng(stream, bitmap.pixmap());
+            }
+#endif
             return SkPngEncoder::Encode(stream, bitmap.pixmap(), {});
             }
         case JavaCompressFormat::Webp: {
