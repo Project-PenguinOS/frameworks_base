@@ -137,8 +137,19 @@ class ShadeViewDiffer(
         val parentSpec = checkNotNull(specMap[parentNode.controller])
 
         for ((index, childSpec) in parentSpec.children.withIndex()) {
-            val currView = parentNode.getChildAt(index)
+            var currView = parentNode.getChildAt(index)
             val childNode = getNode(childSpec)
+
+            if (childNode.view != currView && childNode.view == parentNode.getChildAt(index + 1)) {
+                // One child moved down the list. Move it, not every child above its new place.
+                val target = parentSpec.children.indexOfFirst { it.controller.view == currView }
+                if (target > index && target < parentNode.getChildCount()) {
+                    val movedNode = getNode(parentSpec.children[target])
+                    logger.logMovingChild(movedNode.label, parentNode.label, target)
+                    parentNode.moveChildTo(movedNode, target)
+                    currView = parentNode.getChildAt(index)
+                }
+            }
 
             if (childNode.view != currView) {
                 val removedFromParent = childNode.removeFromParentIfKeptForAnimation()
