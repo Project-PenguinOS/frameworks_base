@@ -17,11 +17,13 @@
 package com.android.systemui.keyguard.domain.interactor
 
 import com.android.systemui.keyguard.data.repository.inWindowLauncherUnlockAnimationRepository
+import com.android.systemui.keyguard.data.repository.keyguardRepository
 import com.android.systemui.keyguard.data.repository.keyguardSurfaceBehindRepository
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.kosmos.applicationCoroutineScope
 import com.android.systemui.scene.domain.interactor.sceneInteractor
 import com.android.systemui.shared.system.activityManagerWrapper
+import com.android.systemui.statusbar.phone.dozeParameters
 import dagger.Lazy
 
 val Kosmos.inWindowLauncherUnlockAnimationInteractor by
@@ -35,5 +37,7 @@ val Kosmos.inWindowLauncherUnlockAnimationInteractor by
             activityManager = activityManagerWrapper,
             wakeDirectlyToGoneInteractor = keyguardWakeDirectlyToGoneInteractor,
             sceneInteractor = sceneInteractor,
+            keyguardRepository = keyguardRepository,
+            dozeParameters = Lazy { dozeParameters },
         )
     }

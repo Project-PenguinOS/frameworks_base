@@ -24,6 +24,7 @@ import com.android.systemui.flags.DisableSceneContainer
 import com.android.systemui.keyguard.data.repository.FakeKeyguardTransitionRepository
 import com.android.systemui.keyguard.data.repository.fakeKeyguardTransitionRepository
 import com.android.systemui.keyguard.data.repository.inWindowLauncherUnlockAnimationRepository
+import com.android.systemui.keyguard.data.repository.keyguardRepository
 import com.android.systemui.keyguard.data.repository.keyguardSurfaceBehindRepository
 import com.android.systemui.keyguard.shared.model.KeyguardState
 import com.android.systemui.keyguard.shared.model.TransitionState
@@ -34,6 +35,7 @@ import com.android.systemui.kosmos.testScope
 import com.android.systemui.scene.domain.interactor.sceneInteractor
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.activityManagerWrapper
+import com.android.systemui.statusbar.phone.dozeParameters
 import com.android.systemui.testKosmos
 import junit.framework.Assert.assertEquals
 import kotlinx.coroutines.test.runCurrent
@@ -58,6 +60,8 @@ class InWindowLauncherUnlockAnimationInteractorTest : SysuiTestCase() {
             kosmos.activityManagerWrapper,
             kosmos.keyguardWakeDirectlyToGoneInteractor,
             kosmos.sceneInteractor,
+            kosmos.keyguardRepository,
+            { kosmos.dozeParameters },
         )
     }
     private val testScope = kosmos.testScope

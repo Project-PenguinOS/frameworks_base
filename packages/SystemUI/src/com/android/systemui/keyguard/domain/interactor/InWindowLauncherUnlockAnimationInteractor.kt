@@ -21,7 +21,10 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.keyguard.data.repository.InWindowLauncherUnlockAnimationRepository
+import com.android.systemui.keyguard.data.repository.KeyguardRepository
 import com.android.systemui.keyguard.data.repository.KeyguardSurfaceBehindRepository
+import com.android.systemui.keyguard.shared.model.BiometricUnlockMode
+import com.android.systemui.keyguard.shared.model.DozeStateModel
 import com.android.systemui.keyguard.shared.model.Edge
 import com.android.systemui.keyguard.shared.model.KeyguardState.GONE
 import com.android.systemui.scene.domain.interactor.SceneInteractor
@@ -29,6 +32,7 @@ import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.scene.shared.model.Scenes
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.smartspace.SmartspaceState
+import com.android.systemui.statusbar.phone.DozeParameters
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,7 +56,12 @@ constructor(
     private val activityManager: ActivityManagerWrapper,
     wakeDirectlyToGoneInteractor: KeyguardWakeDirectlyToGoneInteractor,
     sceneInteractor: SceneInteractor,
+    private val keyguardRepository: KeyguardRepository,
+    private val dozeParameters: dagger.Lazy<DozeParameters>,
 ) {
+    // A fingerprint on the ambient display unlocks with the clock on the screen.
+    private var unlockingFromAmbient = false
+
     val startedUnlockAnimation = repository.startedUnlockAnimation.asStateFlow()
 
     /**
@@ -80,7 +89,8 @@ constructor(
                 transitioningToGone &&
                     // The going away transition doesn't run if we're waking directly to Gone
                     // (keyguard is disabled, we're wake and unlocking, etc).
-                    !wakeDirectlyToGoneInteractor.canWakeDirectlyToGone.value &&
+                    (unlockingFromAmbient ||
+                        !wakeDirectlyToGoneInteractor.canWakeDirectlyToGone.value) &&
                     isLauncherUnderneath()
             }
             .stateIn(scope, SharingStarted.Eagerly, false)
@@ -96,11 +106,19 @@ constructor(
                 transitioningToGoneWithInWindowAnimation,
                 surfaceBehindRepository.get().isSurfaceRemoteAnimationTargetAvailable,
             ) { transitioningWithInWindowAnimation, isSurfaceAvailable ->
-                transitioningWithInWindowAnimation && isSurfaceAvailable
+                // Waking directly to Gone never animates the launcher's surface.
+                transitioningWithInWindowAnimation && (isSurfaceAvailable || unlockingFromAmbient)
             }
             .stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
+        scope.launch {
+            // Kept from the match on: the doze state is gone once the device wakes.
+            keyguardRepository.biometricUnlockState.collect {
+                unlockingFromAmbient =
+                    BiometricUnlockMode.isWakeAndDismiss(it.mode) && isAmbientClockShown()
+            }
+        }
         backgroundScope.launch {
             // Whenever we're not GONE, update whether Launcher was the app in front. We need to do
             // this before the next unlock, but it triggers a binder call, so this is the best time
@@ -114,6 +132,22 @@ constructor(
                     updateIsLauncherUnderneath()
                 }
             }
+        }
+    }
+
+    private fun isAmbientClockShown(): Boolean {
+        if (dozeParameters.get().udfpsIconOnly.value) return false
+        val doze = keyguardRepository.dozeTransitionModel.value
+        val state = if (doze.to == DozeStateModel.DOZE_REQUEST_PULSE) doze.from else doze.to
+        return when (state) {
+            DozeStateModel.DOZE_AOD,
+            DozeStateModel.DOZE_AOD_PAUSING,
+            DozeStateModel.DOZE_AOD_DOCKED,
+            DozeStateModel.DOZE_AOD_MINMODE,
+            DozeStateModel.DOZE_PULSING,
+            DozeStateModel.DOZE_PULSING_BRIGHT,
+            DozeStateModel.DOZE_PULSING_AUTH_UI -> true
+            else -> false
         }
     }
 
