@@ -1996,6 +1996,20 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     }
 
     /**
+     * Draws the content as one picture: text snaps to whole pixels, which shakes it while the card
+     * slides and shrinks by less than that in the card stack.
+     */
+    public void setContentLayered(boolean layered) {
+        final int layerType = layered ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE;
+        for (NotificationContentView l : mLayouts) {
+            l.setLayerType(layerType, null);
+        }
+        if (mChildrenContainer != null) {
+            mChildrenContainer.setLayerType(layerType, null);
+        }
+    }
+
+    /**
      * Set if the row is minimized.
      */
     public void setIsMinimized(boolean isMinimized) {

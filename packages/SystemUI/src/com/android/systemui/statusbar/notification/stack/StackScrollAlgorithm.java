@@ -265,6 +265,10 @@ public class StackScrollAlgorithm {
                 row.setContentAlpha(1f);
             }
         }
+        for (int i = 0; i < mStackedRows.size(); i++) {
+            final ExpandableNotificationRow row = mStackedRows.valueAt(i);
+            if (!mStackedNow.contains(row)) row.setContentLayered(false);
+        }
         mStackedRows.clear();
         mStackedRows.addAll(mStackedNow);
         mFadedRows.clear();
@@ -310,6 +314,7 @@ public class StackScrollAlgorithm {
         state.setScaleY(scale);
         row.setPivotX(row.getWidth() / 2f);
         row.setPivotY(0f);
+        row.setContentLayered(true);
         mStackedNow.add(row);
     }
 
@@ -345,12 +350,10 @@ public class StackScrollAlgorithm {
             }
             // Like iOS: past the bottom line the card slows down and settles a little under the
             // card in front of it, shrinking as it goes, so the cards behind show thinning edges.
-            // A card taller than its collapsed size goes into the deck by the part that fits above
-            // the line, as a collapsed card would once its top nears the line. Going by its full
-            // height pulled a tall card far up, over the cards in front (a group opening jumped).
-            final int deckHeight = height <= row.getCollapsedHeight() ? height
-                    : (int) Math.min(height,
-                            Math.max(row.getCollapsedHeight(), Math.ceil(deckLine - y)));
+            // A card taller than its collapsed size goes into the deck as a collapsed card would,
+            // once its top nears the line. Going by its full height pulled a tall card far up, over
+            // the cards in front (a group opening jumped).
+            final int deckHeight = Math.min(height, row.getCollapsedHeight());
             final float layoutBottom = y + deckHeight;
             final float over = layoutBottom - deckLine;
             // The first card has none to slide under: pulled up, it would cover the shade header.
@@ -377,7 +380,7 @@ public class StackScrollAlgorithm {
             state.hidden = alpha <= 0f;
             scaleCard(row, scale);
             previousTop = Math.max(drawnTop, previousTop);
-            previousBottom = Math.max(previousBottom, drawnBottom);
+            previousBottom = Math.max(previousBottom, drawnTop + height * scale);
         }
         // A section header moves up with the card under it and fades as the card above it slides
         // over it.
