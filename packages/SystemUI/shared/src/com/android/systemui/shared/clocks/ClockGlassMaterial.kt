@@ -31,6 +31,9 @@ class ClockGlassMaterial(
     /** Screen pixels to [clear] pixels. */
     val scale: Float = clear.width.toFloat() / screenWidth
 
+    /** Frosted through and through, to go over a backdrop that is itself blurred. */
+    fun frosted() = ClockGlassMaterial(blurred, blurred, sides, screenWidth, screenHeight)
+
     fun newShader(): RuntimeShader {
         fun bitmapShader(bitmap: Bitmap) =
             BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
@@ -81,6 +84,7 @@ class ClockGlassMaterial(
     companion object {
         private const val RIM_ROTATION = 141.0
         const val BLUR_RADIUS = 120
+        private const val MIN_SIDES_BLUR = 60
         private const val MAX_WIDTH = 540f
 
         fun prepare(
@@ -93,10 +97,14 @@ class ClockGlassMaterial(
             val width = maxOf(1, (background.width * scale).toInt())
             val height = maxOf(1, (background.height * scale).toInt())
             val clear = Bitmap.createScaledBitmap(background, width, height, true)
-            val blurred = blur(clear, blurRadius, maxOf(screenWidth, screenHeight))
+            val reference = maxOf(screenWidth, screenHeight)
+            val blurred = blur(clear, blurRadius, reference)
+            val sidesSource =
+                if (blurRadius >= MIN_SIDES_BLUR) blurred
+                else blur(clear, MIN_SIDES_BLUR, reference)
             val sides =
                 Bitmap.createScaledBitmap(
-                    blurred,
+                    sidesSource,
                     (width / 2).coerceAtLeast(1),
                     (height / 2).coerceAtLeast(1),
                     true,
@@ -229,12 +237,9 @@ private const val SHADER =
             return mix(clear.eval(p).rgb, blurred.eval(p).rgb, f);
         }
 
-        half3 sidesAt(float2 p) {
-            // Liquid lens: nearly clear glass.
-            float f = blurAmount * (1.0 - 0.92 * lens);
-            if (f <= 0.0) return clear.eval(p).rgb;
-            if (f >= 1.0) return blurSides.eval(p).rgb;
-            return mix(clear.eval(p).rgb, blurSides.eval(p).rgb, f);
+        // The edges squeeze a large part of the picture into a few pixels: sharp, it turns to noise.
+        half3 glassAt(float2 p, float edge) {
+            return mix(backgroundAt(p), blurSides.eval(p).rgb, edge);
         }
 
         half4 main(float2 p) {
@@ -270,7 +275,9 @@ private const val SHADER =
             float rs = max(1.0, refractionWidth * mix(35.0, 70.0, dateLens));
             float softAlpha = (a + alphaAt(p + float2(rs, 0)) + alphaAt(p - float2(rs, 0))
                 + alphaAt(p + float2(0, rs)) + ad) / 5.0;
-            float bulge = 1.0 - clamp(softAlpha, 0.0, 1.0);
+            // Only the outline bends: a translucent fill is not an edge.
+            float bulge = min(1.0 - clamp(softAlpha, 0.0, 1.0), mix(1.0, 0.5, lens))
+                * smoothstep(0.01, 0.06, magnitude);
             float dw = dot(mapW.xy, normal);
             float2 n = float2(dot(mapX.xy, normal) * w - dot(mapX, pos) * dw,
                 dot(mapY.xy, normal) * w - dot(mapY, pos) * dw) / (w * w);
@@ -278,12 +285,12 @@ private const val SHADER =
             float fade = mix(1.0, dateFade, dateLens);
             float2 offset = n * bulge * refraction * blurAmount * fade * 0.7 * wallpaperSize
                 * (1.0 + 1.4 * lens);
-            float2 split = n * chromatic * blurAmount * bulge * 2.0 * wallpaperSize.y
-                * (1.0 + 2.5 * lens);
-            half3 color = backgroundAt(bg + offset);
+            float2 split = n * chromatic * blurAmount * bulge * 2.0 * wallpaperSize.y;
+            float bend = smoothstep(0.02, 0.2, bulge) * blurAmount;
+            half3 color = glassAt(bg + offset, bend);
             if (dateLens < 0.5 && chromatic * blurAmount > 0.0001) {
-                color.r = sidesAt(bg + offset + split).r;
-                color.b = sidesAt(bg + offset - split).b;
+                color.r = glassAt(bg + offset + split, bend).r;
+                color.b = glassAt(bg + offset - split, bend).b;
             }
             color = mix(color, tint.rgb, tintOpacity * (1.0 - 0.75 * lens));
             color = clamp((color - 0.5) * mix(contrast, 1.08, lens) + 0.5, 0.0, 1.0);

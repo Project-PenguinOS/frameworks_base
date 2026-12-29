@@ -284,11 +284,12 @@ object ClockGlassWallpaper {
             val result =
                 runCatching {
                         ClockGlassMaterial.prepare(
-                            centerCrop(bitmap, key.width, key.height),
-                            key.width,
-                            key.height,
-                            blurRadius(context),
-                        )
+                                centerCrop(bitmap, key.width, key.height),
+                                key.width,
+                                key.height,
+                                maxOf(blurRadius(context), ClockGlassMaterial.BLUR_RADIUS),
+                            )
+                            .frosted()
                     }
                     .onFailure { Log.w(TAG, "Cannot prepare the clock glass from artwork", it) }
                     .getOrNull()
