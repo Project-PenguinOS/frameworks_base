@@ -5142,7 +5142,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 notifyKeyGestureCompletedOnActionUp(event,
                         KeyGestureEvent.KEY_GESTURE_TYPE_WAKEUP);
                 result &= ~ACTION_PASS_TO_USER;
-                isWakeKey = false;  // We handle this in KeyHandler
+                isWakeKey = isInjected && down;  // The panel's gesture is handled in KeyHandler
                 break;
             }
 
