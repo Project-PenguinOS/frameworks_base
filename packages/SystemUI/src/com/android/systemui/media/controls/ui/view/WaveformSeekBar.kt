@@ -32,6 +32,9 @@ import android.widget.SeekBar
 import com.android.systemui.media.MediaSessionManager
 import kotlin.math.*
 
+/** 25 ms of the 3.5 s wave. */
+private const val WAVE_PHASE_STEP = 0.045f
+
 class WaveformSeekBar @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -119,8 +122,11 @@ class WaveformSeekBar @JvmOverloads constructor(
             repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
             addUpdateListener { 
-                wavePhase = it.animatedValue as Float
-                invalidate()
+                val phase = it.animatedValue as Float
+                if (abs(phase - wavePhase) >= WAVE_PHASE_STEP) {
+                    wavePhase = phase
+                    invalidate()
+                }
             }
             start()
         }

@@ -34,6 +34,7 @@ import androidx.annotation.VisibleForTesting
 import com.android.app.animation.Interpolators
 import com.android.app.tracing.traceSection
 import com.android.internal.graphics.ColorUtils
+import com.android.systemui.media.controls.ui.view.AmbientRedraw
 import kotlin.math.abs
 import kotlin.math.cos
 
@@ -98,6 +99,8 @@ class SquigglyProgress : Drawable() {
         linePaint.alpha = DISABLED_ALPHA
     }
 
+    private val redraw = Runnable { invalidateSelf() }
+
     var animate: Boolean = false
         set(value) {
             if (field == value) {
@@ -139,8 +142,9 @@ class SquigglyProgress : Drawable() {
 
     private fun drawTraced(canvas: Canvas) {
         if (animate) {
-            invalidateSelf()
             val now = SystemClock.uptimeMillis()
+            unscheduleSelf(redraw)
+            scheduleSelf(redraw, now + AmbientRedraw.untilNextFrame())
             phaseOffset += (now - lastFrameTime) / 1000f * phaseSpeed
             phaseOffset %= waveLength
             lastFrameTime = now

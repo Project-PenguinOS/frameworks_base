@@ -43,6 +43,7 @@ fun StyledNavigationSeekBar(
     modifier: Modifier = Modifier,
     color: Color = Color.White,
     backgroundColor: Color = Color.White.copy(alpha = 0.3f),
+    animationsAllowed: Boolean = true,
 ) {
     val current by rememberUpdatedState(navigation)
     AndroidMediaSeekBar(
@@ -63,5 +64,6 @@ fun StyledNavigationSeekBar(
         backgroundColor = backgroundColor,
         modifier = modifier,
         isScrubbing = navigation.isScrubbing,
+        animationsAllowed = animationsAllowed,
     )
 }

@@ -124,13 +124,24 @@ public class DrawablePainter(public val drawable: Drawable) : Painter(), Remembe
     override val intrinsicSize: Size
         get() = drawableIntrinsicSize
 
+    /** Painters sharing a drawable at different sizes would invalidate each other forever. */
+    private fun setBoundsQuietly(width: Int, height: Int) {
+        val bounds = drawable.bounds
+        if (bounds.left == 0 && bounds.top == 0 && bounds.right == width && bounds.bottom == height)
+            return
+        val callback = drawable.callback
+        drawable.callback = null
+        drawable.setBounds(0, 0, width, height)
+        drawable.callback = callback
+    }
+
     override fun DrawScope.onDraw() {
         drawIntoCanvas { canvas ->
             // Reading this ensures that we invalidate when invalidateDrawable() is called
             drawInvalidateTick
 
             // Update the Drawable's bounds
-            drawable.setBounds(0, 0, size.width.roundToInt(), size.height.roundToInt())
+            setBoundsQuietly(size.width.roundToInt(), size.height.roundToInt())
 
             canvas.withSave { drawable.draw(canvas.nativeCanvas) }
         }
