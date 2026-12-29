@@ -389,6 +389,15 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
                     onRecentsButtonPositionChanged(position));
         }
 
+        @Override
+        public void onIslandFlight(String packageName, boolean landed) {
+            verifyCallerAndClearCallingIdentityPostMain("onIslandFlight", () -> {
+                for (int i = mConnectionCallbacks.size() - 1; i >= 0; --i) {
+                    mConnectionCallbacks.get(i).onIslandFlight(packageName, landed);
+                }
+            });
+        }
+
         private boolean sendEvent(int action, int code, int displayId) {
             long when = SystemClock.uptimeMillis();
             final KeyEvent ev = new KeyEvent(when, when, action, code, 0 /* repeat */,
@@ -1400,6 +1409,8 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
         default void onAssistantProgress(@FloatRange(from = 0.0, to = 1.0) float progress) {}
         default void onAssistantGestureCompletion(float velocity) {}
         default void onRecentsButtonPositionChanged(Rect position) {}
+        /** A closing app is flying into the island, or has landed there. */
+        default void onIslandFlight(String packageName, boolean landed) {}
         default void startAssistant(Bundle bundle) {}
         default void setAssistantOverridesRequested(int[] invocationTypes) {}
         default void animateNavBarLongPress(boolean isTouchDown, boolean shrink, long durationMs) {}

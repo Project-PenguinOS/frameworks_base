@@ -206,5 +206,10 @@ interface ISystemUiProxy {
      */
     oneway void onSleepEvent(in MotionEvent event) = 63;
 
-    // Next id = 64
+    /**
+     * Notifies SystemUI that a closing app is flying into the island, or has landed there.
+     */
+    oneway void onIslandFlight(String packageName, boolean landed) = 64;
+
+    // Next id = 65
 }
