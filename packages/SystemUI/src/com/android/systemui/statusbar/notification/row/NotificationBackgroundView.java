@@ -581,9 +581,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
 
     private void updateCosMaterial() {
         mCosMaterial = 0;
-        mSmokyCard = LiquidGlass.smokyCards(getContext());
-        if (mBackgroundBlurDrawable == null) return;
         final float clearFrost = LiquidGlass.clearGlassFrost(getContext());
+        mSmokyCard = clearFrost < 0f && LiquidGlass.smokyCards(getContext());
+        if (mBackgroundBlurDrawable == null) return;
         if (clearFrost < 0f && CosFeatures.isOn(getContext(), CosFeature.ShadeLook)) {
             final boolean dark = (getResources().getConfiguration().uiMode
                     & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
