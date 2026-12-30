@@ -13,7 +13,7 @@
      See the License for the specific language governing permissions and
      limitations under the License.
 -->
-<androidx.constraintlayout.widget.ConstraintLayout
+<com.android.systemui.volume.dialog.ui.VolumeDialogLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/volume_dialog"
@@ -101,4 +101,4 @@
         app:layout_constraintRight_toLeftOf="@id/volume_dialog_background"
         app:layout_constraintTop_toTopOf="@id/volume_dialog_main_slider_container"/>
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+</com.android.systemui.volume.dialog.ui.VolumeDialogLayout>

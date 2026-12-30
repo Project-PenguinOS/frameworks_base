@@ -47,6 +47,7 @@ import com.android.systemui.volume.dialog.dagger.scope.VolumeDialog
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
 import com.android.systemui.volume.dialog.domain.interactor.VolumeDialogExpansionInteractor
 import com.android.systemui.volume.dialog.shared.model.VolumeDialogVisibilityModel
+import com.android.systemui.volume.dialog.ui.VolumeDialogLayout
 import com.android.systemui.volume.dialog.ui.utils.JankListenerFactory
 import com.android.systemui.volume.dialog.ui.utils.suspendAnimate
 import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
@@ -127,7 +128,7 @@ constructor(
             0
         ) == 1
 
-        if (isLeft && root is ConstraintLayout) {
+        if (isLeft && !isCard && root is ConstraintLayout) {
             val windowMargin = root.context.resources.getDimensionPixelSize(R.dimen.volume_dialog_window_margin)
             val constraintSet = ConstraintSet()
             constraintSet.clone(root)
@@ -147,6 +148,19 @@ constructor(
                     R.id.volume_dialog_floating_sliders_container,
                     ConstraintSet.LEFT,
                     R.id.volume_dialog_background,
+                    ConstraintSet.RIGHT
+                )
+
+                constraintSet.connect(
+                    R.id.volume_dialog_top_section_container,
+                    ConstraintSet.LEFT,
+                    R.id.volume_dialog_background,
+                    ConstraintSet.LEFT
+                )
+                constraintSet.connect(
+                    R.id.volume_dialog_top_section_container,
+                    ConstraintSet.RIGHT,
+                    ConstraintSet.PARENT_ID,
                     ConstraintSet.RIGHT
                 )
             } else {
@@ -209,6 +223,16 @@ constructor(
                                 WindowInsets.Type.statusBars()
                         )
                     if (isCard) {
+                        val margin =
+                            view.resources.getDimensionPixelSize(
+                                R.dimen.volume_dialog_background_margin
+                            )
+                        view.updateMargin(
+                            left = insetsValues.left,
+                            top = insetsValues.top + margin,
+                            right = insetsValues.right,
+                            bottom = insetsValues.bottom + margin,
+                        )
                         return@onApplyWindowInsets WindowInsets.CONSUMED
                     }
                     view.updatePadding(
@@ -218,10 +242,7 @@ constructor(
                         bottom = insetsValues.bottom,
                     )
                     if (isVolumeDialogVertical) {
-                        mainSliderContainer?.updateMargin(
-                            top = getSliderVerticalMargin() - view.paddingTop,
-                            bottom = getSliderVerticalMargin() - view.paddingBottom,
-                        )
+                        (view as? VolumeDialogLayout)?.sliderMargin = getSliderVerticalMargin()
                     } else {
                         mainSliderContainer?.updateMargin(
                             left = getSliderHorizontalMargin() - view.paddingLeft,

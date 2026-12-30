@@ -78,7 +78,8 @@ constructor(
                 0
             ) == 1
             if (cardLayout != null) {
-                setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                // Full height, so that the card gets the insets it has to stay clear of.
+                setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 setGravity(
                     (if (isLeft) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
                 )

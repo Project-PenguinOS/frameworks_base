@@ -25,10 +25,16 @@ import androidx.constraintlayout.widget.ConstraintSet
 import com.android.systemui.res.R
 import com.android.systemui.util.children
 
-fun updateOpenState(ringerDrawer: MotionLayout, orientation: Int, ringerBackground: View) {
+/** [side] is the edge the drawer opens from: [ConstraintSet.LEFT] or [ConstraintSet.RIGHT]. */
+fun updateOpenState(
+    ringerDrawer: MotionLayout,
+    orientation: Int,
+    ringerBackground: View,
+    side: Int = ConstraintSet.RIGHT,
+) {
     val openSet = ringerDrawer.cloneConstraintSet(R.id.volume_dialog_ringer_drawer_open)
     openSet.setVisibility(ringerBackground.id, View.VISIBLE)
-    openSet.adjustOpenConstraintsForDrawer(ringerDrawer, orientation)
+    openSet.adjustOpenConstraintsForDrawer(ringerDrawer, orientation, side)
     ringerDrawer.updateState(R.id.volume_dialog_ringer_drawer_open, openSet)
 }
 
@@ -37,17 +43,22 @@ fun updateCloseState(
     selectedIndex: Int,
     orientation: Int,
     ringerBackground: View,
+    side: Int = ConstraintSet.RIGHT,
 ) {
     val closeSet = ringerDrawer.cloneConstraintSet(R.id.volume_dialog_ringer_drawer_close)
     closeSet.setVisibility(ringerBackground.id, View.VISIBLE)
-    closeSet.adjustClosedConstraintsForDrawer(ringerDrawer, selectedIndex, orientation)
+    closeSet.adjustClosedConstraintsForDrawer(ringerDrawer, selectedIndex, orientation, side)
     ringerDrawer.updateState(R.id.volume_dialog_ringer_drawer_close, closeSet)
 }
+
+private fun Int.opposite(): Int =
+    if (this == ConstraintSet.RIGHT) ConstraintSet.LEFT else ConstraintSet.RIGHT
 
 private fun ConstraintSet.setButtonPositionPortraitConstraints(
     motionLayout: MotionLayout,
     index: Int,
     button: View,
+    side: Int,
 ) {
     if (motionLayout.getChildAt(index + 1) == null) {
         connect(button.id, ConstraintSet.BOTTOM, motionLayout.id, ConstraintSet.BOTTOM)
@@ -59,10 +70,10 @@ private fun ConstraintSet.setButtonPositionPortraitConstraints(
             ConstraintSet.TOP,
         )
     }
-    connect(button.id, ConstraintSet.RIGHT, motionLayout.id, ConstraintSet.RIGHT)
+    connect(button.id, side, motionLayout.id, side)
     setMargin(
         button.id,
-        ConstraintSet.RIGHT,
+        side,
         motionLayout.context.resources.getDimensionPixelSize(
             R.dimen.volume_dialog_background_margin
         ),
@@ -73,12 +84,13 @@ private fun ConstraintSet.setButtonPositionLandscapeConstraints(
     motionLayout: MotionLayout,
     index: Int,
     button: View,
+    side: Int,
 ) {
     if (motionLayout.getChildAt(index + 1) == null) {
-        connect(button.id, ConstraintSet.RIGHT, motionLayout.id, ConstraintSet.RIGHT)
+        connect(button.id, side, motionLayout.id, side)
         setMargin(
             button.id,
-            ConstraintSet.RIGHT,
+            side,
             motionLayout.context.resources.getDimensionPixelSize(
                 R.dimen.volume_dialog_background_margin
             ),
@@ -86,22 +98,23 @@ private fun ConstraintSet.setButtonPositionLandscapeConstraints(
     } else {
         connect(
             button.id,
-            ConstraintSet.RIGHT,
+            side,
             motionLayout.getChildAt(index + 1).id,
-            ConstraintSet.LEFT,
+            side.opposite(),
         )
     }
     connect(button.id, ConstraintSet.BOTTOM, motionLayout.id, ConstraintSet.BOTTOM)
 
     // Index 1 is the first button in the children of motionLayout.
     if (index == 1) {
-        clear(button.id, ConstraintSet.LEFT)
+        clear(button.id, side.opposite())
     }
 }
 
 private fun ConstraintSet.adjustOpenConstraintsForDrawer(
     motionLayout: MotionLayout,
     lastOrientation: Int,
+    side: Int,
 ) {
     motionLayout.children.forEachIndexed { index, view ->
         clear(view.id)
@@ -121,11 +134,11 @@ private fun ConstraintSet.adjustOpenConstraintsForDrawer(
             )
             when (lastOrientation) {
                 ORIENTATION_LANDSCAPE -> {
-                    setButtonPositionLandscapeConstraints(motionLayout, index, view)
+                    setButtonPositionLandscapeConstraints(motionLayout, index, view, side)
                 }
 
                 ORIENTATION_PORTRAIT -> {
-                    setButtonPositionPortraitConstraints(motionLayout, index, view)
+                    setButtonPositionPortraitConstraints(motionLayout, index, view, side)
                 }
             }
         } else {
@@ -165,7 +178,7 @@ private fun ConstraintSet.adjustOpenConstraintsForDrawer(
                 },
             )
             connect(view.id, ConstraintSet.BOTTOM, motionLayout.id, ConstraintSet.BOTTOM)
-            connect(view.id, ConstraintSet.RIGHT, motionLayout.id, ConstraintSet.RIGHT)
+            connect(view.id, side, motionLayout.id, side)
             setMargin(
                 view.id,
                 ConstraintSet.BOTTOM,
@@ -181,13 +194,14 @@ private fun ConstraintSet.adjustClosedConstraintsForDrawer(
     motionLayout: MotionLayout,
     selectedIndex: Int,
     lastOrientation: Int,
+    side: Int,
 ) {
     motionLayout.children.forEachIndexed { index, view ->
         clear(view.id)
         if (view.id != R.id.ringer_buttons_background) {
             when (lastOrientation) {
                 ORIENTATION_LANDSCAPE -> {
-                    setButtonPositionLandscapeConstraints(motionLayout, index, view)
+                    setButtonPositionLandscapeConstraints(motionLayout, index, view, side)
                     if (selectedIndex != motionLayout.childCount - index - 1) {
                         setAlpha(view.id, 0.0F)
                         constrainWidth(
@@ -200,7 +214,7 @@ private fun ConstraintSet.adjustClosedConstraintsForDrawer(
                                 .toInt(),
                         )
                     } else {
-                        connect(view.id, ConstraintSet.RIGHT, motionLayout.id, ConstraintSet.RIGHT)
+                        connect(view.id, side, motionLayout.id, side)
                         setAlpha(view.id, 1.0F)
                         constrainWidth(
                             view.id,
@@ -210,7 +224,7 @@ private fun ConstraintSet.adjustClosedConstraintsForDrawer(
                         )
                         setMargin(
                             view.id,
-                            ConstraintSet.RIGHT,
+                            side,
                             motionLayout.context.resources.getDimensionPixelSize(
                                 R.dimen.volume_dialog_background_margin
                             ),
@@ -225,7 +239,7 @@ private fun ConstraintSet.adjustClosedConstraintsForDrawer(
                 }
 
                 ORIENTATION_PORTRAIT -> {
-                    setButtonPositionPortraitConstraints(motionLayout, index, view)
+                    setButtonPositionPortraitConstraints(motionLayout, index, view, side)
                     if (selectedIndex != motionLayout.childCount - index - 1) {
                         setAlpha(view.id, 0.0F)
                         constrainHeight(
@@ -264,7 +278,7 @@ private fun ConstraintSet.adjustClosedConstraintsForDrawer(
                 motionLayout.context.resources.getDimensionPixelSize(R.dimen.volume_dialog_width),
             )
             connect(view.id, ConstraintSet.BOTTOM, motionLayout.id, ConstraintSet.BOTTOM)
-            connect(view.id, ConstraintSet.RIGHT, motionLayout.id, ConstraintSet.RIGHT)
+            connect(view.id, side, motionLayout.id, side)
             setMargin(
                 view.id,
                 ConstraintSet.BOTTOM,

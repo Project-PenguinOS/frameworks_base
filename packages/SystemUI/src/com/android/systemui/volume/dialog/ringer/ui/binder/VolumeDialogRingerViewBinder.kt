@@ -24,6 +24,7 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.gui.EarlyWakeupInfo
 import android.os.Binder
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.SurfaceControl
 import android.view.View
@@ -32,6 +33,7 @@ import androidx.annotation.LayoutRes
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.constraintlayout.motion.widget.MotionLayout
 import androidx.constraintlayout.motion.widget.MotionScene
+import androidx.constraintlayout.widget.ConstraintSet
 import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
@@ -306,7 +308,12 @@ constructor(
                                 } else {
                                     ringerDrawerTransitionListener.setProgressChangeEnabled(true)
                                 }
-                                updateOpenState(drawerContainer, orientation, ringerBackgroundView)
+                                updateOpenState(
+                                    drawerContainer,
+                                    orientation,
+                                    ringerBackgroundView,
+                                    drawerContainer.panelSide(),
+                                )
                                 drawerContainer
                                     .getTransition(R.id.close_to_open_transition)
                                     .setInterpolatorInfo(
@@ -528,6 +535,20 @@ constructor(
         }
     }
 
+    private fun View.panelSide(): Int {
+        val isLeft =
+            Settings.Secure.getInt(
+                context.contentResolver,
+                Settings.Secure.VOLUME_PANEL_ON_LEFT,
+                0,
+            ) == 1
+        return if (isLeft && viewModel.isVolumeDialogVertical) {
+            ConstraintSet.LEFT
+        } else {
+            ConstraintSet.RIGHT
+        }
+    }
+
     private fun MotionLayout.closeDrawer(
         ringerBackground: View,
         selectedIndex: Int,
@@ -540,7 +561,7 @@ constructor(
                 null,
                 R.anim.volume_dialog_ringer_close,
             )
-        updateCloseState(this, selectedIndex, orientation, ringerBackground)
+        updateCloseState(this, selectedIndex, orientation, ringerBackground, panelSide())
         transitionToState(R.id.volume_dialog_ringer_drawer_close)
     }
 
