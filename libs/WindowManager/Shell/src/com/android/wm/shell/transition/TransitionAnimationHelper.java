@@ -47,7 +47,11 @@ import android.view.InsetsSource;
 import android.view.InsetsState;
 import android.view.SurfaceControl;
 import android.view.WindowManager;
+import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
+import android.view.animation.AnimationSet;
+import android.view.animation.PathInterpolator;
+import android.view.animation.ScaleAnimation;
 import android.window.TransitionInfo;
 
 import com.android.internal.R;
@@ -62,12 +66,55 @@ import com.android.wm.shell.shared.TransitionUtil;
 /** The helper class that provides methods for adding styles to transition animations. */
 public class TransitionAnimationHelper {
 
+    private static final int LEAVE_DURATION_MS = 220;
+
+    /**
+     * Whether a fullscreen app closes over something that is on the screen already, such as a home
+     * screen that shows through it. The launcher isn't part of such a transition, so it can't
+     * animate it, and sliding the app off the screen would look like going to another app.
+     */
+    private static boolean isLeavingAlone(@WindowManager.TransitionType int type,
+            @NonNull TransitionInfo info, @NonNull TransitionInfo.Change change) {
+        if (!TransitionUtil.isClosingType(type) || !isStandardTask(change)
+                || !TransitionUtil.isClosingType(change.getMode())
+                || change.getTaskInfo().getWindowingMode()
+                        != WindowConfiguration.WINDOWING_MODE_FULLSCREEN) {
+            return false;
+        }
+        for (int i = info.getChanges().size() - 1; i >= 0; --i) {
+            final TransitionInfo.Change other = info.getChanges().get(i);
+            if (other.getTaskInfo() != null && TransitionUtil.isOpeningType(other.getMode())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isStandardTask(@NonNull TransitionInfo.Change change) {
+        return change.getTaskInfo() != null && change.getTaskInfo().getActivityType()
+                == WindowConfiguration.ACTIVITY_TYPE_STANDARD;
+    }
+
+    private static Animation createLeaveAnimation(@NonNull Rect bounds) {
+        final AnimationSet leave = new AnimationSet(true /* shareInterpolator */);
+        leave.setInterpolator(new PathInterpolator(0.3f, 0f, 0.8f, 0.15f));
+        leave.addAnimation(new AlphaAnimation(1f, 0f));
+        leave.addAnimation(new ScaleAnimation(1f, 0.9f, 1f, 0.9f,
+                bounds.width() / 2f, bounds.height() / 2f));
+        leave.setDuration(LEAVE_DURATION_MS);
+        leave.setFillAfter(true);
+        return leave;
+    }
+
     /** Loads the animation that is defined through attribute id for the given transition. */
     @Nullable
     public static Animation loadAttributeAnimation(@WindowManager.TransitionType int type,
             @NonNull TransitionInfo info,
             @NonNull TransitionInfo.Change change, int wallpaperTransit,
             @NonNull TransitionAnimation transitionAnimation, boolean isDreamTransition) {
+        if (!isDreamTransition && isLeavingAlone(type, info, change)) {
+            return createLeaveAnimation(change.getStartAbsBounds());
+        }
         final int changeMode = change.getMode();
         final int changeFlags = change.getFlags();
         final boolean enter = TransitionUtil.isOpeningType(changeMode);
