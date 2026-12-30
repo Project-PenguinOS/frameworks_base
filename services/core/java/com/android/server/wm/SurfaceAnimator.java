@@ -376,7 +376,8 @@ public class SurfaceAnimator {
                     parent, animatable);
             // We shouldn't really need these isValid checks but we do
             // b/130364451
-            if (surface.isValid() && parent != null && parent.isValid()) {
+            if (surface.isValid() && parent != null && parent.isValid()
+                    && !isOwnedByNextTransition(animatable)) {
                 t.reparent(surface, parent);
                 scheduleAnim = true;
             }
@@ -393,6 +394,16 @@ public class SurfaceAnimator {
             scheduleAnim = true;
         }
         return scheduleAnim;
+    }
+
+    /**
+     * Whether a transition finishes while a later one already plays with this surface. The later
+     * one has put it under its own root, e.g. home when an app opens during the back animation.
+     */
+    private static boolean isOwnedByNextTransition(@NonNull Animatable animatable) {
+        if (!(animatable instanceof WindowContainer<?> wc)) return false;
+        final TransitionController controller = wc.mTransitionController;
+        return controller.mFinishingTransition != null && controller.isPlayingTarget(wc);
     }
 
     @NonNull
