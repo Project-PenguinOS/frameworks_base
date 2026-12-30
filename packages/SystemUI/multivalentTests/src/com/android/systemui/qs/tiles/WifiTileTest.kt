@@ -40,6 +40,7 @@ import com.android.systemui.qs.tiles.impl.wifi.domain.interactor.WifiTileUserAct
 import com.android.systemui.qs.tiles.impl.wifi.domain.model.WifiTileModel
 import com.android.systemui.qs.tiles.impl.wifi.ui.mapper.WifiTileMapper
 import com.android.systemui.res.R
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -73,6 +74,7 @@ class WifiTileTest : SysuiTestCase() {
     @Mock private lateinit var tileMapper: WifiTileMapper
     @Mock private lateinit var userActionInteractor: WifiTileUserActionInteractor
     @Mock private lateinit var internetDetailsViewModelFactory: InternetDetailsViewModel.Factory
+    @Mock private lateinit var keyguardStateController: KeyguardStateController
 
     private lateinit var testableLooper: TestableLooper
     private lateinit var underTest: WifiTile
@@ -117,6 +119,7 @@ class WifiTileTest : SysuiTestCase() {
                 tileMapper,
                 userActionInteractor,
                 internetDetailsViewModelFactory,
+                keyguardStateController,
             )
 
         underTest.initialize()

@@ -54,6 +54,7 @@ import com.android.systemui.qs.tiles.impl.cell.domain.interactor.MobileDataTileD
 import com.android.systemui.qs.tiles.impl.cell.domain.interactor.MobileDataTileUserActionInteractor
 import com.android.systemui.qs.tiles.impl.cell.domain.model.MobileDataTileModel
 import com.android.systemui.qs.tiles.impl.cell.ui.mapper.MobileDataTileMapper
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.user.data.repository.UserRepository
 import com.android.systemui.res.R
 import javax.inject.Inject
@@ -78,8 +79,9 @@ constructor(
     private val tileMapper: MobileDataTileMapper,
     private val userActionInteractor: MobileDataTileUserActionInteractor,
     private val internetDetailsViewModelFactory: InternetDetailsViewModel.Factory,
+    keyguardStateController: KeyguardStateController,
 ) :
-    QSTileImpl<QSTile.State?>(
+    SecureQSTile<QSTile.State?>(
         host,
         uiEventLogger,
         backgroundLooper,
@@ -89,6 +91,7 @@ constructor(
         statusBarStateController,
         activityStarter,
         qsLogger,
+        keyguardStateController,
     ) {
 
     private lateinit var tileState: QSTileState
@@ -157,11 +160,17 @@ constructor(
         return QSTile.State().apply { state = Tile.STATE_INACTIVE }
     }
 
-    override fun handleClick(expandable: Expandable?) {
+    override fun handleClick(expandable: Expandable?, keyguardShowing: Boolean) {
+        if (checkKeyguard(expandable, keyguardShowing)) {
+            return
+        }
         lifecycle.coroutineScope.launch { userActionInteractor.handleClick(expandable) }
     }
 
-    override fun handleSecondaryClick(expandable: Expandable?) {
+    override fun handleSecondaryClick(expandable: Expandable?, keyguardShowing: Boolean) {
+        if (checkKeyguardForSecondaryClick(expandable, keyguardShowing)) {
+            return
+        }
         lifecycle.coroutineScope.launch { userActionInteractor.handleSecondaryClick(expandable) }
     }
 

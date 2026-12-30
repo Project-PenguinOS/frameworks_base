@@ -56,6 +56,7 @@ import com.android.systemui.qs.tiles.impl.wifi.domain.model.WifiTileModel
 import com.android.systemui.qs.tiles.impl.wifi.ui.mapper.WifiTileMapper
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.pipeline.shared.ui.model.SignalIcon
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
@@ -77,8 +78,9 @@ constructor(
     private val tileMapper: WifiTileMapper,
     private val userActionInteractor: WifiTileUserActionInteractor,
     private val internetDetailsViewModelFactory: InternetDetailsViewModel.Factory,
+    keyguardStateController: KeyguardStateController,
 ) :
-    QSTileImpl<QSTile.State?>(
+    SecureQSTile<QSTile.State?>(
         host,
         uiEventLogger,
         backgroundLooper,
@@ -88,6 +90,7 @@ constructor(
         statusBarStateController,
         activityStarter,
         qsLogger,
+        keyguardStateController,
     ) {
 
     private lateinit var tileState: QSTileState
@@ -152,11 +155,17 @@ constructor(
         return QSTile.State().apply { state = Tile.STATE_INACTIVE }
     }
 
-    override fun handleClick(expandable: Expandable?) {
+    override fun handleClick(expandable: Expandable?, keyguardShowing: Boolean) {
+        if (checkKeyguard(expandable, keyguardShowing)) {
+            return
+        }
         lifecycle.coroutineScope.launch { userActionInteractor.handleClick(expandable) }
     }
 
-    override fun handleSecondaryClick(expandable: Expandable?) {
+    override fun handleSecondaryClick(expandable: Expandable?, keyguardShowing: Boolean) {
+        if (checkKeyguardForSecondaryClick(expandable, keyguardShowing)) {
+            return
+        }
         userActionInteractor.handleSecondaryClick(expandable)
     }
 
