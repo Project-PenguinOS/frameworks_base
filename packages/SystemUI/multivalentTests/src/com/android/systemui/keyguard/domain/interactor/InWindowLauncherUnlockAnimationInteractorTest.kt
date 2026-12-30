@@ -35,7 +35,6 @@ import com.android.systemui.kosmos.testScope
 import com.android.systemui.scene.domain.interactor.sceneInteractor
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.activityManagerWrapper
-import com.android.systemui.statusbar.phone.dozeParameters
 import com.android.systemui.testKosmos
 import junit.framework.Assert.assertEquals
 import kotlinx.coroutines.test.runCurrent
@@ -61,7 +60,6 @@ class InWindowLauncherUnlockAnimationInteractorTest : SysuiTestCase() {
             kosmos.keyguardWakeDirectlyToGoneInteractor,
             kosmos.sceneInteractor,
             kosmos.keyguardRepository,
-            { kosmos.dozeParameters },
         )
     }
     private val testScope = kosmos.testScope

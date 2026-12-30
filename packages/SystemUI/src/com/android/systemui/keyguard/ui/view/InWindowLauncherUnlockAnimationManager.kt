@@ -296,6 +296,7 @@ constructor(
         if (unlocked && interactor.startedUnlockAnimation.value) return
         val handoff = handoff() != null
         val alreadyPrepared = preparedForUnlock
+        Log.d(TAG, "playUnlockAnimation: clock handoff=$handoff")
         if (!preparedForUnlock && handoff) {
             prepareForUnlock()
         }
