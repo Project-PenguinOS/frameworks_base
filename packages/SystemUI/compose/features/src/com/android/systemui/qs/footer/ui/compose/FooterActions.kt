@@ -111,6 +111,7 @@ import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsSecurityButtonVi
 import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsViewModel
 import com.android.systemui.qs.footer.ui.viewmodel.FooterTextButtonViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TextFeedbackViewModel
+import com.android.systemui.qs.shared.style.liquidGlassOn
 import com.android.systemui.qs.shared.ui.QuickSettings
 import com.android.systemui.qs.ui.composable.QuickSettingsTheme
 import com.android.systemui.qs.ui.compose.borderOnFocus
@@ -717,6 +718,18 @@ private object FooterActionsDefaults {
     const val FOOTER_TEXT_FADE_DURATION_MILLIS = 83
     val FooterButtonHeight = 40.dp
 
+    // Liquid Glass keeps the panel dark in the light theme too.
+    @Composable
+    @ReadOnlyComposable
+    private fun inactiveContent(): Color =
+        if (liquidGlassOn) Color.White else MaterialTheme.colorScheme.onSurface
+
+    @Composable
+    @ReadOnlyComposable
+    private fun inactiveBackground(): Color =
+        if (liquidGlassOn) Color.White.copy(alpha = 0.12f)
+        else LocalAndroidColorScheme.current.surfaceEffect1
+
     @Composable
     @ReadOnlyComposable
     fun activeButtonColors(): ButtonColors =
@@ -729,8 +742,8 @@ private object FooterActionsDefaults {
     @ReadOnlyComposable
     fun inactiveButtonColors(): ButtonColors =
         ButtonColors(
-            icon = MaterialTheme.colorScheme.onSurface,
-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+            icon = inactiveContent(),
+            background = inactiveBackground(),
         )
 
     @Composable
@@ -738,15 +751,15 @@ private object FooterActionsDefaults {
     fun userSwitcherButtonColors(): ButtonColors =
         ButtonColors(
             icon = Color.Unspecified,
-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+            background = inactiveBackground(),
         )
 
     @Composable
     @ReadOnlyComposable
     fun blurTextButtonColors(): TextButtonColors =
         TextButtonColors(
-            content = MaterialTheme.colorScheme.onSurface,
-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+            content = inactiveContent(),
+            background = inactiveBackground(),
             border = null,
         )
 
