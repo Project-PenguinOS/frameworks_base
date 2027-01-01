@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.notification.icon.ui.viewmodel
 
+import android.content.applicationContext
 import android.content.res.mainResources
 import com.android.systemui.dump.dumpManager
 import com.android.systemui.keyguard.domain.interactor.keyguardInteractor
@@ -28,6 +29,7 @@ import com.android.systemui.statusbar.phone.domain.interactor.darkIconInteractor
 val Kosmos.notificationIconContainerStatusBarViewModel by
     Kosmos.Fixture {
         NotificationIconContainerStatusBarViewModel(
+            context = applicationContext,
             bgContext = testDispatcher,
             darkIconInteractor = darkIconInteractor,
             dumpManager = dumpManager,

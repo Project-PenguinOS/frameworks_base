@@ -15,8 +15,10 @@
  */
 package com.android.systemui.statusbar.notification.icon.ui.viewmodel
 
+import android.content.Context
 import android.content.res.Resources
 import android.graphics.Rect
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.dump.DumpManager
@@ -24,6 +26,7 @@ import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
 import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.res.R
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
+import com.android.systemui.statusbar.notification.icon.domain.interactor.StatusBarIconChoices
 import com.android.systemui.statusbar.notification.icon.domain.interactor.StatusBarNotificationIconsInteractor
 import com.android.systemui.statusbar.phone.domain.interactor.DarkIconInteractor
 import com.android.systemui.util.kotlin.FlowDumperImpl
@@ -40,6 +43,7 @@ import kotlinx.coroutines.flow.map
 class NotificationIconContainerStatusBarViewModel
 @Inject
 constructor(
+    @Application context: Context,
     @Background private val bgContext: CoroutineContext,
     private val darkIconInteractor: DarkIconInteractor,
     dumpManager: DumpManager,
@@ -74,11 +78,15 @@ constructor(
 
     /** [NotificationIconsViewData] indicating which icons to display in the view. */
     val icons: Flow<NotificationIconsViewData> =
-        iconsInteractor.statusBarNotifs
-            .map { entries ->
+        combine(iconsInteractor.statusBarNotifs, StatusBarIconChoices.observe(context)) {
+                entries,
+                choices ->
                 NotificationIconsViewData(
-                    visibleIcons = entries.mapNotNull { it.toIconInfo(it.statusBarIcon) },
-                    iconLimit = maxIcons,
+                    visibleIcons =
+                        entries
+                            .sortedByDescending { choices.isImportant(it.notifKey) }
+                            .mapNotNull { it.toIconInfo(it.statusBarIcon) },
+                    iconLimit = if (choices.limit > 0) minOf(choices.limit, maxIcons) else maxIcons,
                 )
             }
             .flowOn(bgContext)
