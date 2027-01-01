@@ -20,8 +20,10 @@ import android.annotation.IntRange
 import android.content.Context
 import android.location.flags.Flags.locationIndicatorsAnimation
 import android.location.flags.Flags.locationIndicatorsEnabled
+import android.os.UserHandle
 import android.provider.DeviceConfig
 import android.provider.DeviceConfig.NAMESPACE_PRIVACY
+import android.provider.Settings
 import com.android.internal.annotations.VisibleForTesting
 import com.android.systemui.Flags
 import com.android.systemui.dagger.qualifiers.Main
@@ -151,8 +153,17 @@ constructor(
 
             private fun notifyListeners(@IntRange(from = 0, to = 100) batteryLevel: Int) {
                 // We only care about the plugged in status
-                if (plugged) notifyPluggedIn(batteryLevel)
+                if (plugged && !isCameraRingOn()) notifyPluggedIn(batteryLevel)
             }
+
+            /** The camera ring turns green itself, right where the chip would show. */
+            private fun isCameraRingOn() =
+                Settings.System.getIntForUser(
+                    context.contentResolver,
+                    "status_bar_camera_ring",
+                    0,
+                    UserHandle.USER_CURRENT,
+                ) != 0
         }
 
     private val privacyStateListener =

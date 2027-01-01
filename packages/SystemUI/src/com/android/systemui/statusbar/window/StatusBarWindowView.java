@@ -46,6 +46,13 @@ public class StatusBarWindowView extends FrameLayout {
     private int mRightInset = 0;
     private int mTopInset = 0;
 
+    /** See {@link #setTopGivenToApps}. */
+    public static final int NO_ROTATION = -1;
+
+    private int mFreeTopRotations = NO_ROTATION;
+    private boolean mSharesTouches;
+    @Nullable private Runnable mTopListener;
+
     @Nullable private StatusBarConfigurationController mConfigurationController;
 
     public StatusBarWindowView(Context context, AttributeSet attrs) {
@@ -65,6 +72,30 @@ public class StatusBarWindowView extends FrameLayout {
         super.onDetachedFromWindow();
 
         ComposeInitializer.INSTANCE.onDetachedFromWindow(this);
+    }
+
+    /**
+     * Lets apps use the space of the status bar in the rotations whose remainder by two is
+     * {@code rotations}, or in none for {@link #NO_ROTATION}. With {@code sharesTouches} they get
+     * the touches there as well, until the status bar takes a gesture over.
+     */
+    public void setTopGivenToApps(int rotations, boolean sharesTouches) {
+        if (mFreeTopRotations == rotations && mSharesTouches == sharesTouches) return;
+        mFreeTopRotations = rotations;
+        mSharesTouches = sharesTouches;
+        if (mTopListener != null) mTopListener.run();
+    }
+
+    boolean isTopGivenToApps(int rotation) {
+        return rotation % 2 == mFreeTopRotations;
+    }
+
+    boolean sharesTouches() {
+        return mSharesTouches;
+    }
+
+    void setTopListener(@Nullable Runnable listener) {
+        mTopListener = listener;
     }
 
     /**

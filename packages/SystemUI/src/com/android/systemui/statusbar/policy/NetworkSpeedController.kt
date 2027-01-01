@@ -35,6 +35,10 @@ import com.android.systemui.statusbar.phone.StatusBarIconControllerImplEx
 import com.android.systemui.statusbar.phone.StatusBarIconHolder
 import com.android.systemui.statusbar.policy.networkspeed.NetworkSpeedIconState
 import com.android.systemui.statusbar.policy.networkspeed.NetworkSpeedView
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 
 class NetworkSpeedController private constructor(
     private val context: Context
@@ -57,10 +61,17 @@ class NetworkSpeedController private constructor(
     private var lastTime = 0L
     private var lastTotalBytes = 0L
     private var speed = 0L
+    private var watchers = 0
+    private val isMeasuring: Boolean
+        get() = isSwitchOn || watchers > 0
+    private val measured = MutableStateFlow(0L)
+
+    /** Bytes a second, as in the status bar, also while that has them switched off. Main thread. */
+    val traffic: Flow<Long> = measured.onStart { watch(1) }.onCompletion { watch(-1) }
 
     private val speedUpdate = object : Runnable {
         override fun run() {
-            if (!isConnected || !isSwitchOn) return
+            if (!isConnected || !isMeasuring) return
             val currentTime = SystemClock.elapsedRealtime()
             val totalBytes = getTotalBytes()
             val elapsed = currentTime - lastTime
@@ -98,7 +109,7 @@ class NetworkSpeedController private constructor(
             if (wasEnabled != isSwitchOn) {
                 restartSpeedUpdates()
             } else {
-                if (previousIntervalMs != refreshIntervalMs && isConnected && isSwitchOn) {
+                if (previousIntervalMs != refreshIntervalMs && isConnected && isMeasuring) {
                     handler.removeCallbacks(speedUpdate)
                     val elapsed = SystemClock.elapsedRealtime() - lastTime
                     handler.postDelayed(speedUpdate, (refreshIntervalMs - elapsed).coerceAtLeast(0L))
@@ -166,9 +177,15 @@ class NetworkSpeedController private constructor(
         lastTotalBytes = getTotalBytes()
         speed = 0L
         publishState()
-        if (isConnected && isSwitchOn) {
+        if (isConnected && isMeasuring) {
             handler.postDelayed(speedUpdate, refreshIntervalMs)
         }
+    }
+
+    private fun watch(change: Int) {
+        val wasMeasuring = isMeasuring
+        watchers += change
+        if (wasMeasuring != isMeasuring) restartSpeedUpdates()
     }
 
     private fun stateForPosition(targetPosition: Int) = NetworkSpeedIconState().apply {
@@ -181,6 +198,7 @@ class NetworkSpeedController private constructor(
     }
 
     private fun publishState() {
+        measured.value = speed
         StatusBarIconControllerImplEx.get().setNetworkSpeedIcon(
             SLOT_NETWORK_SPEED, stateForPosition(POSITION_RIGHT))
         val leftState = stateForPosition(POSITION_LEFT)

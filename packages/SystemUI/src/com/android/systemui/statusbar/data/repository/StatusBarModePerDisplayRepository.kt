@@ -291,7 +291,9 @@ constructor(
             .map { params ->
                 val requestedVisibleTypes = params?.requestedVisibleTypes ?: return@map false
                 // When the status bar is not requested visible, we assume we're in fullscreen mode.
-                requestedVisibleTypes and WindowInsets.Type.statusBars() == 0
+                // No types at all means that no window controls the bars, as in split screen.
+                requestedVisibleTypes != 0 &&
+                    requestedVisibleTypes and WindowInsets.Type.statusBars() == 0
             }
             .stateIn(scope, SharingStarted.Eagerly, false)
 

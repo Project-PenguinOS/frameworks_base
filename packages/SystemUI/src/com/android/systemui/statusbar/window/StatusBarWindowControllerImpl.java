@@ -19,6 +19,7 @@ package com.android.systemui.statusbar.window;
 import static android.view.WindowInsets.Type.mandatorySystemGestures;
 import static android.view.WindowInsets.Type.statusBars;
 import static android.view.WindowInsets.Type.tappableElement;
+import static android.view.WindowManager.LayoutParams.INPUT_FEATURE_SPY;
 import static android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
 import static android.view.WindowManager.LayoutParams.PRIVATE_FLAG_COLOR_SPACE_AGNOSTIC;
 
@@ -198,11 +199,13 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         mContentInsetsProvider.addCallback(this::calculateStatusBarLocationsForAllRotations);
         calculateStatusBarLocationsForAllRotations();
         mIsAttached = true;
+        mStatusBarWindowView.setTopListener(() -> apply(mCurrentState));
         apply(mCurrentState);
     }
 
     @Override
     public void stop() {
+        mStatusBarWindowView.setTopListener(null);
         try {
             mWindowManager.removeView(mStatusBarWindowView);
             mMultiDisplayLogger.logStatusBarWindowRemoved(mDisplayId);
@@ -396,7 +399,9 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
             InsetsFrameProvider[] providers = mLpChanged.paramsForRotation[rot].providedInsets;
             if (providers != null) {
                 for (InsetsFrameProvider provider : providers) {
-                    provider.setInsetsSize(getInsets(height));
+                    boolean free = mStatusBarWindowView.isTopGivenToApps(rot)
+                            && provider.getType() != mandatorySystemGestures();
+                    provider.setInsetsSize(getInsets(free ? 0 : height));
                 }
             }
         }
@@ -423,6 +428,11 @@ public class StatusBarWindowControllerImpl implements StatusBarWindowController 
         }
         applyForceStatusBarVisibleFlag(state);
         applyHeight(state);
+        if (mStatusBarWindowView.sharesTouches() && !state.mIsLaunchAnimationRunning) {
+            mLpChanged.inputFeatures |= INPUT_FEATURE_SPY;
+        } else {
+            mLpChanged.inputFeatures &= ~INPUT_FEATURE_SPY;
+        }
         if (mLp != null && mLp.copyFrom(mLpChanged) != 0) {
             mWindowManager.updateViewLayout(mStatusBarWindowView, mLp);
         }

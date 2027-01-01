@@ -54,6 +54,7 @@ import com.android.systemui.util.leak.RotationUtils;
 
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 public class PhoneStatusBarView extends FrameLayout {
     private static final String TAG = "PhoneStatusBarView";
@@ -69,6 +70,8 @@ public class PhoneStatusBarView extends FrameLayout {
     @Nullable
     private Gefingerpoken mTouchEventHandler;
     @Nullable
+    private Predicate<MotionEvent> mTouchInterceptor;
+    @Nullable
     private BooleanSupplier mIsStatusBarInteractiveSupplier;
     @Nullable
     private HasCornerCutoutFetcher mHasCornerCutoutFetcher;
@@ -78,6 +81,8 @@ public class PhoneStatusBarView extends FrameLayout {
     private float mFontScale;
     private StatusBarLongPressGestureDetector mStatusBarLongPressGestureDetector;
     private final Region mTouchableRegion = Region.obtain();
+    private final Region mBarRegion = Region.obtain();
+    @Nullable private Rect mPeekBounds;
 
     // Double-tap to sleep
     @Nullable
@@ -128,6 +133,11 @@ public class PhoneStatusBarView extends FrameLayout {
         mTouchEventHandler = handler;
     }
 
+    /** Sees touches before the status bar and its children, and keeps the ones it returns true for. */
+    public void setTouchInterceptor(@Nullable Predicate<MotionEvent> interceptor) {
+        mTouchInterceptor = interceptor;
+    }
+
     void setIsStatusBarInteractiveSupplier(BooleanSupplier isStatusBarInteractiveSupplier) {
         mIsStatusBarInteractiveSupplier = isStatusBarInteractiveSupplier;
     }
@@ -160,8 +170,24 @@ public class PhoneStatusBarView extends FrameLayout {
 
     /** Updates the status bar's touchable region. */
     public void updateTouchableRegion(Region touchableRegion) {
-        mTouchableRegion.set(touchableRegion);
-        getViewRootImpl().setTouchableRegion(touchableRegion);
+        mBarRegion.set(touchableRegion);
+        applyTouchableRegion();
+    }
+
+    /** A notification covering an app handle takes taps until the peek closes. */
+    public void setCameraPeekBounds(@Nullable Rect bounds) {
+        mPeekBounds = bounds;
+        applyTouchableRegion();
+    }
+
+    private void applyTouchableRegion() {
+        mTouchableRegion.set(mBarRegion);
+        if (mPeekBounds != null) {
+            mTouchableRegion.union(mPeekBounds);
+        }
+        if (getViewRootImpl() != null) {
+            getViewRootImpl().setTouchableRegion(mTouchableRegion);
+        }
     }
 
     @Override
@@ -287,6 +313,13 @@ public class PhoneStatusBarView extends FrameLayout {
             // Consume the event to prevent any calls to #onTouchEvent on status bar view or its
             // components, essentially making the status bar and its children completely
             // non-interactive.
+            return true;
+        }
+        // Leave gestures that begin on an app handle to the handle, as onTouchEvent does.
+        if (mTouchInterceptor != null
+                && (event.getActionMasked() != MotionEvent.ACTION_DOWN
+                        || mTouchableRegion.contains((int) event.getX(), (int) event.getY()))
+                && mTouchInterceptor.test(event)) {
             return true;
         }
         return super.dispatchTouchEvent(event);
