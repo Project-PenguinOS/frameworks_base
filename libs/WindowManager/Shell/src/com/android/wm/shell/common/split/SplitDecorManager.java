@@ -180,7 +180,7 @@ public class SplitDecorManager extends WindowlessWindowManager {
      * Cancels any currently running animations.
      */
     private void cancelRunningAnimations() {
-        if (mFadeAnimator != null && mFadeAnimator.isRunning()) {
+        if (mFadeAnimator != null && mFadeAnimator.isStarted()) {
             mFadeAnimator.cancel();
         }
         if (mScreenshotAnimator != null && mScreenshotAnimator.isRunning()) {
@@ -278,9 +278,9 @@ public class SplitDecorManager extends WindowlessWindowManager {
                 && (isResizingDownFromFullscreen || isStretchingPastOriginalBounds);
 
         final boolean update = showVeil != mShown;
-        if (update && mFadeAnimator != null && mFadeAnimator.isRunning()) {
-            // If we need to animate and animator still running, cancel it before we ensure both
-            // background and icon surfaces are non null for next animation.
+        if (update && mFadeAnimator != null && mFadeAnimator.isStarted()) {
+            // If we need to animate and animator still running or delayed, cancel it before we ensure
+            // both background and icon surfaces are non null for next animation.
             mFadeAnimator.cancel();
         }
 
@@ -388,8 +388,8 @@ public class SplitDecorManager extends WindowlessWindowManager {
                     animT.apply();
                     animT.close();
                     mScreenshot = null;
-                    mAnimators.remove(mScreenshotAnimator);
-                    mScreenshotAnimator = null;
+                    mAnimators.remove(animation);
+                    if (mScreenshotAnimator == animation) mScreenshotAnimator = null;
                     updateCallbackStatus(true /*callbackStatus*/, animFinishedCallback);
                 }
             });
@@ -497,8 +497,8 @@ public class SplitDecorManager extends WindowlessWindowManager {
                 : ANIMATING_FRONT_APP_VEIL_LAYER);
 
         if (!mShown) {
-            if (mFadeAnimator != null && mFadeAnimator.isRunning()) {
-                // Cancel mFadeAnimator if it is running
+            if (mFadeAnimator != null && mFadeAnimator.isStarted()) {
+                // Cancel mFadeAnimator if it is running or waits to start
                 mFadeAnimator.cancel();
             }
         }
@@ -671,8 +671,8 @@ public class SplitDecorManager extends WindowlessWindowManager {
                 }
                 animT.apply();
                 animT.close();
-                mAnimators.remove(mFadeAnimator);
-                mFadeAnimator = null;
+                mAnimators.remove(animation);
+                if (mFadeAnimator == animation) mFadeAnimator = null;
                 updateCallbackStatus(true /*callbackStatus*/, wrappedFinishCallback);
             }
         });

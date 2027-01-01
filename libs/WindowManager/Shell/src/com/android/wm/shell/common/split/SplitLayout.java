@@ -549,6 +549,7 @@ public final class SplitLayout implements DisplayInsetsController.OnInsetsChange
                 && oldDisplayId == displayId) {
             return false;
         }
+        finishSwapAnimation();
 
         final Context displayContext = enableNonDefaultDisplaySplitBugfix()
                 && mDisplayController.getDisplayContext(displayId) != null
@@ -589,6 +590,7 @@ public final class SplitLayout implements DisplayInsetsController.OnInsetsChange
     /** Rotate the layout to specific rotation and calculate new bounds. The stable insets value
      *  should be calculated by display layout. */
     public void rotateTo(int newRotation) {
+        finishSwapAnimation();
         final int rotationDelta = (newRotation - mRotation + 4) % 4;
         final boolean changeOrient = (rotationDelta % 2) != 0;
 
@@ -724,6 +726,7 @@ public final class SplitLayout implements DisplayInsetsController.OnInsetsChange
 
     /** Releases the surface holding the current {@link DividerView}. */
     public void release(SurfaceControl.Transaction t) {
+        finishSwapAnimation();
         if (!mInitialized) return;
         mInitialized = false;
         mSplitWindowManager.release(t);
@@ -742,6 +745,7 @@ public final class SplitLayout implements DisplayInsetsController.OnInsetsChange
 
     /** Releases and re-inflates {@link DividerView} on the root surface. */
     public void update(SurfaceControl.Transaction t, boolean resetImePosition) {
+        finishSwapAnimation();
         if (!mInitialized) {
             init();
             return;
@@ -1231,6 +1235,13 @@ public final class SplitLayout implements DisplayInsetsController.OnInsetsChange
         mSwapAnimator.start();
     }
 
+    /** The swap holds on to the divider leash, so it must end before the divider is rebuilt. */
+    private void finishSwapAnimation() {
+        if (mSwapAnimator != null && mSwapAnimator.isStarted()) {
+            mSwapAnimator.end();
+        }
+    }
+
     /** Returns true if a swap animation is currently playing. */
     public boolean isCurrentlySwapping() {
         return mSwapAnimator != null && mSwapAnimator.isRunning();
@@ -1281,7 +1292,7 @@ public final class SplitLayout implements DisplayInsetsController.OnInsetsChange
         // shrinking, growing) overrides it with a different interpolator later.
         animator.setInterpolator(LINEAR);
         animator.addUpdateListener(animation -> {
-            if (leash == null) return;
+            if (leash == null || !leash.isValid()) return;
             if (roundCorners) {
                 // Add rounded corners to the task leash while it is animating.
                 t.setCornerRadius(leash, cornerRadius);

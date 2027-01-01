@@ -1659,6 +1659,7 @@ public class StageCoordinator extends StageCoordinatorAbstract {
     }
 
     void switchSplitPosition(String reason) {
+        if (mSplitLayout.isCurrentlySwapping()) return;
         ProtoLog.d(WM_SHELL_SPLIT_SCREEN, "switchSplitPosition");
         final SurfaceControl.Transaction t = mTransactionPool.acquire();
         mTempRect1.setEmpty();

@@ -71,6 +71,7 @@ import com.android.wm.shell.ShellTaskOrganizer;
 import com.android.wm.shell.common.DisplayController;
 import com.android.wm.shell.common.DisplayLayout;
 import com.android.wm.shell.common.ShellExecutor;
+import com.android.wm.shell.shared.desktopmode.DesktopState;
 import com.android.wm.shell.windowdecor.PenguinFloatLayout;
 import com.android.wm.shell.windowdecor.PenguinFloatMenu;
 
@@ -110,6 +111,8 @@ final class PenguinSplitPanes {
     private final ShellExecutor mMainExecutor;
     private final IBinder mInsetsOwner = new Binder();
     private final ArrayMap<StageTaskListener, Handle> mHandles = new ArrayMap<>();
+    /** Whether apps have the system's app handle at their top, which the "..." goes below. */
+    private final boolean mHasAppHandles;
     private PenguinFloatMenu mMenu;
 
     PenguinSplitPanes(Context context, StageCoordinator coordinator,
@@ -120,6 +123,7 @@ final class PenguinSplitPanes {
         mCoordinator = coordinator;
         mTaskOrganizer = taskOrganizer;
         mDisplayController = displayController;
+        mHasAppHandles = DesktopState.fromContext(context).canEnterDesktopModeOrShowAppHandle();
     }
 
     private int captionHeight() {
@@ -140,8 +144,8 @@ final class PenguinSplitPanes {
     private int handleTop(int displayId, Rect pane) {
         final DisplayLayout layout = mDisplayController.getDisplayLayout(displayId);
         return handleTop(layout != null ? layout.stableInsets().top : 0, pane.top,
-                mContext.getResources().getDimensionPixelSize(
-                        R.dimen.desktop_mode_fullscreen_decor_caption_height));
+                mHasAppHandles ? mContext.getResources().getDimensionPixelSize(
+                        R.dimen.desktop_mode_fullscreen_decor_caption_height) : 0);
     }
 
     /** Below the status bar and the app handle, which sits at the top of lower panes. */

@@ -517,7 +517,8 @@ class SplitScreenTransitions {
             final var animations = new ArrayList<>(mAnimations);
             for (int i = animations.size() - 1; i >= 0; --i) {
                 final Animator anim = animations.get(i);
-                anim.end();
+                // Ending a finished one would replay it on its closed transaction.
+                if (anim.isStarted()) anim.end();
             }
         }
     }
@@ -529,7 +530,8 @@ class SplitScreenTransitions {
         final var animations = new ArrayList<>(mAnimations);
         for (int i = animations.size() - 1; i >= 0; --i) {
             final Animator anim = animations.get(i);
-            anim.end();
+            // Ending a finished one would replay it on its closed transaction.
+            if (anim.isStarted()) anim.end();
         }
         return true;
     }
