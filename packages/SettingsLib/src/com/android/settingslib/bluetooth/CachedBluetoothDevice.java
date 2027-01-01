@@ -939,7 +939,9 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
      * {@link BluetoothDevice#BATTERY_LEVEL_UNKNOWN}
      */
     public int getBatteryLevel() {
-        return mDevice.getBatteryLevel();
+        final int level = mDevice.getBatteryLevel();
+        return level == BluetoothDevice.BATTERY_LEVEL_UNKNOWN
+                ? GalaxyWatchBattery.getLevel(mContext, this) : level;
     }
 
     /**
