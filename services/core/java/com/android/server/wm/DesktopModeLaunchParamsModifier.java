@@ -299,6 +299,15 @@ class DesktopModeLaunchParamsModifier extends DefaultLaunchParamsModifier {
             }
         }
 
+        if ((options == null || options.getLaunchBounds() == null)
+                && task.inFreeformWindowingMode() && !task.hasOverrideBounds()
+                && task.isVisible()) {
+            // A window without bounds fills the desk (desktop fullscreen). Opening another
+            // activity in it must not give it a window size again.
+            appendLog("task-fills-desk, keeping bounds");
+            return RESULT_DONE;
+        }
+
         ActivityRecord topVisibleFreeformActivity =
                 task.getDisplayContent().getTopMostVisibleFreeformActivity();
         final Rect inheritedBounds = getInheritedExistingTaskBounds(source,

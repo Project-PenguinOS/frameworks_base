@@ -84,6 +84,8 @@ class DesktopImmersiveController(
     private val systemBarOwner = Binder()
     private val topEdgeRevealedDisplays = mutableSetOf<Int>()
     private val taskbarRevealedDisplays = mutableSetOf<Int>()
+    /** The system bars this controller last asked to hide, by display. */
+    private val requestedHiddenTypes = mutableMapOf<Int, Int>()
 
     /** Whether there is an immersive transition that hasn't completed yet. */
     private val inProgress: Boolean
@@ -444,6 +446,7 @@ class DesktopImmersiveController(
                 taskbarRevealedDisplays.remove(c.taskInfo!!.displayId)
                 syncSystemBars(c.taskInfo!!.displayId)
             }
+        syncStaleSystemBars()
     }
 
     /**
@@ -496,8 +499,10 @@ class DesktopImmersiveController(
     }
 
     private fun hiddenTypes(displayId: Int): Int {
-        val immersive = desktopUserRepositories.current.getTaskInFullImmersiveState(displayId)
-        if (immersive == null) return 0
+        val immersive =
+            desktopUserRepositories.current.getTaskInFullImmersiveState(displayId) ?: return 0
+        // A killed task can stay in the repository after it is gone.
+        if (shellTaskOrganizer.getRunningTaskInfo(immersive) == null) return 0
         val hideStatus = displayId !in topEdgeRevealedDisplays
         val hideTaskbar =
             hideStatus && displayId !in taskbarRevealedDisplays && reservesTaskbarSpace(displayId)
@@ -515,9 +520,22 @@ class DesktopImmersiveController(
 
     private fun syncSystemBars(displayId: Int) {
         val displayToken = rootDisplayAreaOrganizer?.getDisplayTokenForDisplay(displayId) ?: return
+        val types = hiddenTypes(displayId)
         val wct = WindowContainerTransaction()
-        wct.setSystemBarVisibilityOverride(displayToken, systemBarOwner, 0, hiddenTypes(displayId))
+        wct.setSystemBarVisibilityOverride(displayToken, systemBarOwner, 0, types)
         shellTaskOrganizer.applyTransaction(wct)
+        requestedHiddenTypes[displayId] = types
+    }
+
+    /**
+     * Going home, or killing the fullscreen task, ends fullscreen without an immersive transition.
+     * Give the bars back then, and hide them again if the desk returns with its fullscreen task.
+     */
+    private fun syncStaleSystemBars() {
+        requestedHiddenTypes
+            .filter { (displayId, types) -> (types == 0) != (hiddenTypes(displayId) == 0) }
+            .keys
+            .forEach { syncSystemBars(it) }
     }
 
     override fun onTransitionMerged(merged: IBinder, playing: IBinder) {
@@ -542,6 +560,7 @@ class DesktopImmersiveController(
             logV("Pending exit transition %s for task#%s finished", transition, pendingTransition)
             pendingImmersiveTransitions.remove(pendingTransition)
         }
+        syncStaleSystemBars()
     }
 
     private fun getImmersiveTransition(transition: IBinder) =
