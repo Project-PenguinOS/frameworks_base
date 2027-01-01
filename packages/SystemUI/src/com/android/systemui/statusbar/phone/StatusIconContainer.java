@@ -86,6 +86,8 @@ public class StatusIconContainer extends AlphaOptimizedLinearLayout {
 
     public StatusIconContainer(Context context, AttributeSet attrs) {
         super(context, attrs);
+        // The two lines of the network speed can be taller than the row.
+        setClipChildren(false);
         mConfiguration = new Configuration(context.getResources().getConfiguration());
         reloadDimens();
         setWillNotDraw(!DEBUG_OVERFLOW);

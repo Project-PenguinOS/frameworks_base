@@ -3,10 +3,11 @@
     <!-- Network Speed, sized as in OxygenOS -->
     <dimen name="network_speed_text_size">9dp</dimen>
     <dimen name="network_speed_unit_text_size">6dp</dimen>
-    <dimen name="network_speed_number_margin_bottom">6.84dp</dimen>
-    <dimen name="network_speed_unit_margin_top">8.84dp</dimen>
+    <dimen name="network_speed_number_offset">3.42dp</dimen>
+    <dimen name="network_speed_unit_offset">4.42dp</dimen>
     <dimen name="network_speed_view_padding">1.5dp</dimen>
     <dimen name="network_speed_view_width">22dp</dimen>
+    <dimen name="network_speed_view_height">18dp</dimen>
     <dimen name="network_speed_single_line_text_size">11dp</dimen>
     <dimen name="network_speed_single_line_unit_text_size">9dp</dimen>
 

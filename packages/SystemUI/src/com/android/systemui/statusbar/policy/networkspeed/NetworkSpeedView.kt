@@ -256,21 +256,20 @@ class NetworkSpeedView @JvmOverloads constructor(
         val scale = scale()
         speedText.minimumWidth = if (singleLine) 0
             else Math.round(resources.getDimension(R.dimen.network_speed_view_width) * scale)
+        // The icon row is as tall as its tallest icon, so ask for the height of both lines.
+        speedText.minimumHeight = if (singleLine) 0
+            else Math.round(resources.getDimension(R.dimen.network_speed_view_height) * scale)
         speedNumber?.let { number ->
-            number.layoutParams = (number.layoutParams as LayoutParams).apply {
-                bottomMargin = if (singleLine) 0
-                    else Math.round(resources.getDimension(
-                        R.dimen.network_speed_number_margin_bottom) * scale)
-            }
+            // Moved apart rather than given a share of the row each, which can be less than the
+            // text needs and cuts it off.
+            number.translationY = if (singleLine) 0f
+                else -resources.getDimension(R.dimen.network_speed_number_offset) * scale
             number.setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(
                 if (singleLine) R.dimen.network_speed_single_line_text_size
                 else R.dimen.network_speed_text_size) * scale)
         }
         speedUnit?.let { unit ->
-            unit.layoutParams = (unit.layoutParams as LayoutParams).apply {
-                topMargin = Math.round(
-                    resources.getDimension(R.dimen.network_speed_unit_margin_top) * scale)
-            }
+            unit.translationY = resources.getDimension(R.dimen.network_speed_unit_offset) * scale
             unit.setTextSize(TypedValue.COMPLEX_UNIT_PX,
                 resources.getDimension(R.dimen.network_speed_unit_text_size) * scale)
         }
