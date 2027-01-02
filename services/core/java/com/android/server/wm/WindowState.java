@@ -6018,10 +6018,13 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
             // TODO(b/233286785): Add sync support to wallpaper.
             return true;
         }
-        if (mActivityRecord != null && mViewVisibility != View.VISIBLE
-                && mWinAnimator.mAttrType != TYPE_BASE_APPLICATION
-                && mWinAnimator.mAttrType != TYPE_APPLICATION_STARTING) {
-            // Skip sync for invisible app windows which are not managed by activity lifecycle.
+        if (mViewVisibility != View.VISIBLE
+                && ((mActivityRecord != null
+                        && mWinAnimator.mAttrType != TYPE_BASE_APPLICATION
+                        && mWinAnimator.mAttrType != TYPE_APPLICATION_STARTING)
+                    || (getParentWindow() != null && !mHasSurface))) {
+            // Skip sync for invisible app windows and invisible child windows without a surface
+            // which are not managed by activity lifecycle.
             return false;
         }
         // In the WindowContainer implementation we immediately mark ready
@@ -6058,7 +6061,8 @@ class WindowState extends WindowContainer<WindowState> implements WindowManagerP
 
     @Override
     boolean isSyncFinished(BLASTSyncEngine.SyncGroup group) {
-        if (!isVisibleRequested() || isFullyTransparent()) {
+        if (!isVisibleRequested() || isFullyTransparent()
+                || (getParentWindow() != null && mViewVisibility != View.VISIBLE && !mHasSurface)) {
             // Don't wait for invisible windows. However, we don't alter the state in case the
             // window becomes visible while the sync group is still active.
             return true;
